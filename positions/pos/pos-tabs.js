@@ -271,6 +271,28 @@ function reloadActiveTab(opts = {}) {
     if (typeof loadBoletas === 'function') loadBoletas();
     return;
   }
+  if (activeTraderTab === CALC_TAB_ID) {
+    // A Calculadora PL não tem posição: o que ela refaz é o NAV (o denominador de todo PL)
+    // e o DV01 por contrato dos ativos. Ver pos-calc.js.
+    if (typeof calcEnsureNavs    === 'function') calcEnsureNavs({ force: true });
+    if (typeof calcCarregarAtivos === 'function') calcCarregarAtivos(true);
+    const _st = document.getElementById('refStatus');
+    if (_st) _st.textContent = '';
+    return;
+  }
+  /* ☠️ **Aba que não é de trader não tem `tab.trader`** — e o `loadPositionsForTab` lê esse
+     campo de um `TRADER_TABS.find()` que devolve `undefined`. Medido em 30/11/2026 com a
+     Calculadora PL aberta: o "Atualizar tudo" imprimia *"Erro ao conectar: Cannot read
+     properties of undefined (reading 'trader')"* na barra de status, o que se lê como o
+     SERVIDOR fora — e a reação natural de quem viu um número faltando é justamente apertar
+     Atualizar. Cada aba sem posição trata o seu refresh acima; o que sobra não tem o que
+     refazer, e o certo é não fingir que tentou. (Vale hoje para a aba IMPAR / VISTA, que
+     carrega do e-mail e tem o ⟳ próprio dela.) */
+  if (!TRADER_TABS.some(t => t.id === activeTraderTab)) {
+    const _st = document.getElementById('refStatus');
+    if (_st) _st.textContent = '';
+    return;
+  }
   loadPositionsForTab(activeTraderTab, { fresh: true, prefetch });   // "Atualizar tudo" → preços ao vivo
 }
 
