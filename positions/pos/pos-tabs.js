@@ -311,6 +311,7 @@ function changeTabTrader(tabId, trader) {
   const cfg = TRADER_TABS.find(t => t.id === tabId);
   if (!cfg || cfg.trader === trader) return;
   cfg.trader = trader;
+  if (typeof salvarTraderDaAba === 'function') salvarTraderDaAba(tabId, trader);   // pos-state.js
   const label = document.getElementById(`${tabId}TraderLabel`);
   if (label) label.textContent = trader;
   delete posDataByTab[tabId];
@@ -481,6 +482,9 @@ function prefetchPriorityTabs() {
    Guarda de data: se a "Data ref"/"Forçar D-1" mudou enquanto a query rodava, a resposta é
    DESCARTADA — servir câmbio de uma data sobre a posição de outra é o pior resultado. */
 const _fxDealsInFlight = new Set();
+/* Abas cuja 2ª onda falhou na última tentativa — a coluna Check RF do câmbio então volta ao
+   veredito da 1ª, em vez de ficar em "…" para sempre (ver pos-fundtables.js). */
+const _fxDealsFailed = new Set();
 
 async function loadFxDealsForTab(tabId) {
   const tab = TRADER_TABS.find(t => t.id === tabId);
@@ -499,20 +503,33 @@ async function loadFxDealsForTab(tabId) {
     applyUsdbrlParam(params);
 
     const data = await (await fetch(`${API_BASE}/api/positions/reference?${params}`)).json();
-    if (data.error || _currentDateSig() !== sigAtStart) return;
+    if (_currentDateSig() !== sigAtStart) return;
+    if (data.error) throw new Error(data.error);   // cai no catch: libera o "…" da coluna
 
     // ⚠️ Cache PRÓPRIO (`fxDealsByTab`), e NÃO o `posDataByTab`: a tabela de Posição e o PnL
     // desta aba são os de sempre (JRS D-1 × JDS) e não podem ser reescritos por esta onda.
     // A 1ª versão substituía o payload da aba — o que trocava a fonte da tabela principal,
     // que é justamente o que a mesa NÃO quer.
     fxDealsByTab[tabId] = data;
+    _fxDealsFailed.delete(tabId);
     // pinta SÓ a seção de câmbio + a conferência (pos-fxlegs.js, fora do snapshot)
     if (typeof renderFxSectionsForTab === 'function') renderFxSectionsForTab(tabId);
+    /* ⭐ E repinta a Posição quando a 2ª onda traz o check por moeda CONTRATUAL (01/12/2026):
+       a coluna Check RF do câmbio passa a lê-lo (`rfSleeveCfg`), e sem repintar ela ficaria
+       com o veredito da 1ª onda — que trata o caixa das rolagens como exposição na moeda. */
+    if (data?.rf_sleeve?.ccy_checks && posDataByTab[tabId]?.rows) {
+      renderSectionsForTab(tabId, posDataByTab[tabId].rows);
+      if (typeof renderWdoUcToggle === 'function') renderWdoUcToggle(tabId);
+    }
   } catch (e) {
     // Posição e PnL já estão na tela e seguem válidos — o erro é SÓ do câmbio. Mas as duas
     // seções podem estar com a tabela da carga ANTERIOR (outra data, outro trader), e o véu
     // saindo por cima dela a deixaria parecendo atual. Melhor dizer que não carregou.
     console.warn('câmbio (boletas do Sophis) falhou:', e);
+    // A coluna Check RF do câmbio estava em "…" esperando esta onda: sem ela, volta ao
+    // veredito da 1ª — repinta a Posição para a célula sair do estado de espera.
+    _fxDealsFailed.add(tabId);
+    if (posDataByTab[tabId]?.rows) renderSectionsForTab(tabId, posDataByTab[tabId].rows);
     for (const id of [`fxCcyContainer-${tabId}`, `fxFutContainer-${tabId}`, `fxTieout-${tabId}`]) {
       const el = document.getElementById(id);
       if (el) el.innerHTML = '';
@@ -585,7 +602,13 @@ function _renderSectionsForTab(tabId, allRows) {
      • **Na aba de quem BOLETA** (o próprio trader do sleeve) seguem em card próprio: lá elas
        são um veículo à parte do book de MM dele, e a auxiliar da direita já está alinhada à
        tabela de MM (é onde vive o check de 30% do Prev, com as colunas do RF ao lado). */
-  const rfCfg         = data?.rf_sleeve ?? null;
+  /* ⭐ Pelo `rfSleeveCfg`, não `data.rf_sleeve` cru (01/12/2026): é ele que troca o check por
+     MOEDA pelo da 2ª onda (pernas contratuais). Lendo o cru, o card "Exposição por moeda"
+     ficava com o atalho por quantidade — o caixa das rolagens como exposição na moeda —
+     enquanto a coluna Check RF ao lado já usava o contratual. */
+  const rfCfg = (data?.rf_sleeve && typeof rfSleeveCfg === 'function'
+                 && posDataByTab[tabId] === data)
+    ? rfSleeveCfg(tabId) : (data?.rf_sleeve ?? null);
   const rfGroupId     = rfGroupIdFor(data);                      // pos-format.js
   const rfMergeInto   = rfMergeTraderFor(tabId);                 // pos-format.js
   const rfRowsMerged  = rfMergeInto ? displayRows.filter(r => r.group === rfGroupId) : [];

@@ -35,6 +35,43 @@ const TRADER_TABS = [
     fxFromDeals: true },
 ];
 
+/* ⭐ **A aba de câmbio lembra o último trader aberto** (01/12/2026, mesa: *"quero que sempre
+   fique pré-selecionado o último que eu abri; atualmente vai sempre pro PAbinader"*). Mesmo
+   desenho do dropdown da Análise de Opções (`jgp_dolar_consol_trader_v1`): grava em
+   `changeTabTrader` e restaura aqui, ANTES do boot — o prefetch lê `cfg.trader`, e restaurar
+   depois faria a 1ª carga ser do trader errado.
+   ⚠️ Valida contra a lista do dropdown: trader que saia dela (ou lixo no storage) abriria a
+   aba pedindo um livro inexistente — cai no padrão. `try/catch` porque o storage pode estar
+   bloqueado em `file://`; aí degrada para o padrão. */
+const LS_TAB_TRADER = 'jgp_tab_trader_v1';
+const TAB_TRADER_OPCOES = { pabinader: ['PAbinader', 'LAguiar'] };
+function salvarTraderDaAba(tabId, trader) {
+  if (!TAB_TRADER_OPCOES[tabId]) return;
+  try {
+    const m = JSON.parse(localStorage.getItem(LS_TAB_TRADER) || '{}');
+    m[tabId] = trader;
+    localStorage.setItem(LS_TAB_TRADER, JSON.stringify(m));
+  } catch { /* storage indisponível: só não lembra */ }
+}
+(function restaurarTraderDasAbas() {
+  let m = {};
+  try { m = JSON.parse(localStorage.getItem(LS_TAB_TRADER) || '{}') || {}; } catch { m = {}; }
+  const aplicados = [];
+  for (const [tabId, opcoes] of Object.entries(TAB_TRADER_OPCOES)) {
+    const t = m[tabId], cfg = TRADER_TABS.find(x => x.id === tabId);
+    if (cfg && opcoes.includes(t)) { cfg.trader = t; aplicados.push([tabId, t]); }
+  }
+  // Rótulo e <select> da barra têm de mostrar o mesmo trader que a aba vai carregar.
+  const sync = () => aplicados.forEach(([tabId, t]) => {
+    const lb = document.getElementById(`${tabId}TraderLabel`);
+    const sl = document.getElementById(`${tabId}TraderSelect`);
+    if (lb) lb.textContent = t;
+    if (sl) sl.value = t;
+  });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sync);
+  else sync();
+})();
+
 /* Abas que ganham a tira "NET por grupo de ativo" abaixo da tabela de Posição (pedido da
    mesa, set/2026). A aba `other` fica de FORA: ali o trader troca no dropdown e a tira seria
    um net de carteira que ninguém pediu — e é justamente a aba com o book mais heterogêneo

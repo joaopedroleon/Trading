@@ -758,6 +758,20 @@ function rfCheckCell(cfg, { mmQty, rfQty, row, mmRow } = {}) {
   // ⚠️ Só vale o veredito por moeda quando EXISTE agregado — sem linha no sleeve ele não é
   // montado, e aí a régua volta a ser a quantidade da linha (que dirá "nada no RF").
   if (row?.is_fx && cfg?.ccy_check?.linhas?.length) {
+    /* ⭐ **Sem veredito até chegarem as pernas CONTRATUAIS** (01/12/2026, mesa: *"vou pra aba,
+       primeiro mostra vermelho, dps fica verde"*). Nas abas com 2ª onda (`fxFromDeals`) o
+       check da 1ª é o do atalho por quantidade, que trata o caixa das rolagens como exposição
+       na moeda — veredito que a 2ª onda desmente segundos depois. Mostrar um vermelho para
+       retirá-lo é pior do que esperar: a célula fica em "…" até o check contratual chegar.
+       ⚠️ Se a 2ª onda FALHAR, volta ao veredito da 1ª (melhor que "…" para sempre). */
+    const _tabR = (typeof currentRenderTab === 'function') ? currentRenderTab() : null;
+    const _tCfg = TRADER_TABS.find(t => t.id === _tabR);
+    if (_tCfg?.fxFromDeals && !cfg._ccy_contratual
+        && !(typeof _fxDealsFailed !== 'undefined' && _fxDealsFailed.has(_tabR))) {
+      return muted('…', 'Aguardando as pernas contratuais do câmbio (boletas do Sophis) — o '
+        + 'check por moeda sai delas, porque só com a quantidade o resultado das rolagens '
+        + '(travado em USD) apareceria como exposição na moeda.');
+    }
     const c = cfg?.ccy_check;
     /* ☠️ **Moeda sem spot CONTAMINA moeda que tem** (27/10/2026). O
        `ccy_exposure_usd` pula a LINHA inteira quando falta o spot da base — e pular um
@@ -843,11 +857,17 @@ function rfCheckCell(cfg, { mmQty, rfQty, row, mmRow } = {}) {
     if (!mat.length) {
       if (!uteis.length) return muted('—', 'Par sem moeda conferível (só a perna de USD, que '
         + 'é o numerário dos dois NAVs e fica fora do veredito).');
+      /* ⭐ O % no lugar do "OK" (01/12/2026, mesa: *"gostava qnd voce mostrava o %, mesmo que
+         mostrando verde ou vermelho"*): a fatia nominal da moeda de MAIOR exposição no MM —
+         a mesma régua do ramo de baixo. Em resíduo ela costuma ser 0 %, e é isso que se lê. */
+      const _ref = uteis.reduce((a, b) =>
+        Math.abs(b.mm_usd ?? 0) > Math.abs(a.mm_usd ?? 0) ? b : a);
       return `<td class="check-cell alloc-ok" title="${_tt(
         `✓ ${_vert} não está na proporção vértice a vértice — mas foi conferido o agregado: as `
         + 'moedas do par estão em resíduo nos dois lados (no MM o net se cancela entre pares), '
         + 'então não há exposição a espelhar.'
-        + `\n\n${_linTxt}\n${_aggTxt}` + _rodape)}">OK ✓</td>`;
+        + `\n\n${_linTxt}\n${_aggTxt}` + _rodape)}">${
+        _vere(_share(_ref.rf_usd, _ref.mm_usd), '✓')}</td>`;
     }
     const pior = mat.reduce((a, b) =>
       Math.abs(b.ratio / alvoExp - 1) > Math.abs(a.ratio / alvoExp - 1) ? b : a);
@@ -868,7 +888,7 @@ function rfCheckCell(cfg, { mmQty, rfQty, row, mmRow } = {}) {
         : `⚠ ${_vert} NÃO está na proporção correta no RF, e o agregado das moedas do par `
           + 'também não está.')
       + `\n\n${_linTxt}\n${_aggTxt}` + _rodape)}">${
-      cls === 'alloc-ok' ? 'OK ✓' : _vere(fatia, '⚠')}</td>`;
+      _vere(fatia, cls === 'alloc-ok' ? '✓' : '⚠')}</td>`;
   }
 
   /* ⭐ **ZERADO NOS DOIS LADOS é ✓, e virou caso próprio porque a tela dizia o CONTRÁRIO**
@@ -1249,7 +1269,7 @@ function renderRfAllocGuia(data, cfg) {
               ? ` <span style="color:var(--text-muted);font-size:10px">só ${_escHtml(e.so_de)}</span>`
               : ''}</td>
             ${comMoeda ? `<td class="num" style="text-align:center;color:var(--text-muted)">${
-              e.moeda === 'XXX' ? 'moeda est.' : (e.moeda ?? '—')}</td>` : ''}
+              e.moeda === 'XXX' ? 'moeda est.' : (e.moeda ?? 'qualquer')}</td>` : ''}
             ${cols.map(f => marca(e, f)).join('')}
           </tr>`).join('')}
           ${nota ? `<tr><td class="aux-foot" colspan="${(comMoeda ? 2 : 1) + cols.length}"
@@ -1659,6 +1679,16 @@ function _rfPreencheLimites() {
    ⭐ Com um trader só (o caso de hoje: o LAguiar ainda não boletou) sai exatamente o card de
    antes, pelo mesmo caminho — o laço roda uma vez. */
 function renderRfCcyCheck(cfg, tabId) {
+  /* ⭐ Na aba com 2ª onda, o card espera as pernas CONTRATUAIS (01/12/2026) — mesmo motivo
+     da coluna Check RF: o check da 1ª onda trata o caixa das rolagens como exposição na
+     moeda, e mostrar esse número para trocá-lo segundos depois é pior do que esperar. */
+  const _tCfg = TRADER_TABS.find(t => t.id === tabId);
+  if (cfg?.ccy_checks && _tCfg?.fxFromDeals && !cfg._ccy_contratual
+      && !(typeof _fxDealsFailed !== 'undefined' && _fxDealsFailed.has(tabId))) {
+    return `<div class="card" style="flex:0 0 auto;padding:8px 12px;font-size:11px;`
+      + `color:var(--text-muted)">Exposição por moeda — aguardando as pernas contratuais do `
+      + `câmbio (boletas do Sophis)…</div>`;
+  }
   const checks = cfg?.ccy_checks;
   if (checks && typeof checks === 'object') {
     return Object.keys(checks)
@@ -3303,6 +3333,10 @@ function _alignFsHeads(mainBody, auxBody) {
    sem o parêntese, nunca com número inventado).
    ⛔ E o piso de materialidade de PERNA (DV01 degenerado) já veio podado do backend; o que o
    JS acrescenta é a régua de LINHA, que só ele tem. */
+/* Meia unidade da 2ª casa com que a faixa imprime o #PL: abaixo disso os dois lados saem
+   iguais na tela, e acusar divergência entre "(0,00)" e "(0,00)" é ruído. */
+const SWAP_DV01_CONF_MIN_PL = 0.005;
+
 function renderSwapDv01Conf(data, mainRows) {
   const tol = Number(data?.swap_dv01?.tol_pct);
   if (!(tol > 0)) return '';
@@ -3331,6 +3365,13 @@ function renderSwapDv01Conf(data, mainRows) {
     if (!(Math.abs(difLinha) >= tol)) continue;
     const pl = Number(r.pl);
     const plRisco = isFinite(pl) ? pl / (qc / qr) : null;
+    /* ☠️ % sobre quase nada (01/12/2026, a mesa pegou): a linha de CLP tinha #PL abaixo de
+       0,005 dos DOIS lados e saía "−59,3% … (#PL (0,00) contra (0,00))" — divergência
+       relativa enorme que não move a exposição em nada. Piso ABSOLUTO em #PL: se a diferença
+       some no arredondamento de 2 casas com que a própria faixa imprime o #PL, não há o que
+       mostrar. Linha sem #PL fica só com a régua relativa (não há número a comparar). */
+    if (isFinite(pl) && plRisco != null && isFinite(plRisco)
+        && Math.abs(pl - plRisco) < SWAP_DV01_CONF_MIN_PL) continue;
     itens.push({ r, difLinha, pl, plRisco, div, conf });
   }
   if (!itens.length) return '';

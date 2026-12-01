@@ -389,6 +389,8 @@ function renderRestoreBtn() {
 const GROUP_ORDER = ['MM', 'MM Prev', 'MM Allocation', 'Todos', 'RF Offshore'];
 
 /* ── Allocation targets ──────────────────────────────────────────────────── */
+// ☠️ O MESMO número vive em `positions/funds.py` (`ALLOC_TARGETS`), servido pelo /navs à
+// calculadora de FRA da di.html. Mudar aqui é mudar lá — `tests/test_alloc_targets.py` acusa.
 const ALLOC_TARGETS = { EMota: 0.70, ECotrim: 0.60, PAbinader: 0.30, LAguiar: 0.30 };
 const ALLOC_TOL     = 0.02;
 /* ☠️ **Faixa PRÓPRIA do `Check Qtd`** (09/11/2026, mesa: *"≤ 1pp verde, ≤ 2pp amarelo,
@@ -453,8 +455,24 @@ function currentRenderTab() { return _renderingTab ?? activeTraderTab; }
 
 /* Config do sleeve na aba (ou null). Uma porta só: todo consumidor passa por aqui. */
 function rfSleeveCfg(tabId) {
-  const d = posDataByTab[tabId ?? currentRenderTab()] ?? positionsData;
-  return d?.rf_sleeve ?? null;
+  const _t = tabId ?? currentRenderTab();
+  const d = posDataByTab[_t] ?? positionsData;
+  const cfg = d?.rf_sleeve ?? null;
+  /* ⭐ **O check por MOEDA vem da 2ª onda quando ela chega** (01/12/2026). Só ela traz as
+     pernas CONTRATUAIS do Sophis, e sem elas o agregado trata o resultado das rolagens
+     (travado em USD) como exposição na outra moeda: no USD/COP do LAguiar, −US$ 208 mil de
+     "COP" num livro cuja perna de COP contratual soma ~zero — vermelho falso no Check RF.
+     Só os campos de moeda são trocados; alvo, NAVs e piso continuam os da 1ª onda.
+     ⚠️ Mesma data e mesma abertura, senão é payload de outra carga (o `fxDealsByTab` é
+     apagado a cada recarga da aba, mas a guarda não custa nada). */
+  const fx = (typeof fxDealsByTab !== 'undefined') ? fxDealsByTab[_t] : null;
+  const fs = fx?.rf_sleeve;
+  if (cfg && fs?.ccy_checks && fx.ref_date === d?.ref_date
+      && fx.opening_date === d?.opening_date) {
+    return { ...cfg, ccy_checks: fs.ccy_checks, ccy_check: fs.ccy_check ?? null,
+             _ccy_contratual: true };
+  }
+  return cfg;
 }
 
 /* ── A config VISTA DE UM TRADER (18/11/2026) ──────────────────────────────────────────
@@ -775,7 +793,11 @@ const RF_MIRROR_REL_TOL = 0.05;   // fallback; o valor que vale vem do payload (
    ⭐ **A escala muda com a UNIDADE da linha**, porque as duas não são comparáveis: juros
    seco é PL por 100 bps (sem `%`) e opção/digital é **% do NAV de prêmio**. O número 0,005
    é o mesmo nos dois, mas em `pct` ele vale **0,005% do NAV**, não 0,005 do NAV. */
-const RF_MIRROR_TOL_PL  = 0.005;     // linha `nominal`: 0,005 de PL por 100 bps
+/* ⭐ 01/12/2026, mesa: "deixa para os ativos de juros uma banda de 0.01pl como verde, entre
+   0.01 e 0.02 amarelo, e mais que isso vermelho — acho que estão menores as bandas". Era
+   0,005 (verde) / 0,010 (amarelo). Vale também no Check #PL, que usa a MESMA régua de
+   propósito (ver `rfExpoClass`). Linha `pct` (prêmio de opção) não mudou. */
+const RF_MIRROR_TOL_PL  = 0.01;      // linha `nominal`: 0,01 de PL por 100 bps (amarelo até 0,02)
 const RF_MIRROR_TOL_PCT = 0.00005;   // linha `pct`: 0,005% do NAV (prêmio de opção)
 
 /* Limiar de VERDE desta linha, na unidade dela. Amarelo vai até o dobro; vermelho além. */
