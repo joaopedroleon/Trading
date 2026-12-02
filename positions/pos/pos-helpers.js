@@ -643,7 +643,9 @@ function rfAllocEval(mmQty, rfQty, cfg, row) {
   // O NAV do denominador acompanha o alvo: é o do fundo da linha, não o de referência — senão
   // a `expRatio` do tooltip (que divide um pelo outro) contaria a história de outro fundo.
   const navRf       = (row && row.is_rf_sleeve && row.nav) ? row.nav : (cfg?.nav ?? null);
-  const navMm       = cfg?.mm_nav?.[cfg?.traders?.[0]] ?? null;
+  // `_trader` (posto pelo rfCfgDoTrader) e não `traders[0]`: com dois espelhadores, o 1º da lista
+  // mediria a linha do LAguiar pelo NAV de MM do PAbinader (~33% fora, achado em 02/12/2026).
+  const navMm       = cfg?.mm_nav?.[cfg?._trader ?? cfg?.traders?.[0]] ?? null;
   const navRatio    = (navRf && navMm) ? navMm / navRf : null;   // NAV_MM / NAV_RF
   const allocPct    = (mmQty && Math.abs(mmQty) > 1e-9) ? rfQty / mmQty : null;
   return {
@@ -861,7 +863,8 @@ function rfMirrorEval(row, cfg) {
   // Exposição do EMota no NAV DELE, derivada da do RF pela razão (o `k` do instrumento
   // cancela): exp_EM = exp_RF × qEq / qRf.
   out.expMm = out.expRf != null ? out.expRf * (out.qEq / qRf) : null;
-  out.tol = Math.max(out.tol, Math.abs(1 / out.qEq));
+  // Fallback relativo: meio contrato, pela mesma razão do `tolAbs` abaixo.
+  out.tol = Math.max(out.tol, Math.abs(0.5 / out.qEq));
   if (out.ratio < 0) { out.caso = 'oposto'; return out; }
   // ☠️ O sinal é o da RAZÃO, não o da subtração — ver o ☠️ do cabeçalho.
   out.diff = (out.expRf != null && out.expMm != null)
@@ -870,10 +873,21 @@ function rfMirrorEval(row, cfg) {
   // ⚠️ A faixa RELATIVA sobrevive só como fallback de quando não há #PL dos dois lados
   // (linha sem preço, DV01 ausente): ali a diferença em #PL não existe para medir, e um
   // 'ok' por falta de dado seria pior do que o veredito antigo.
-  out.tolAbs = rfMirrorTol(row);
-  // #PL de UM contrato desta linha — não decide a cor, mas o tooltip o declara: abaixo
-  // disso a boleta não desce, e a mesa precisa saber quando o desvio é incorrigível.
+  // #PL de UM contrato desta linha.
   out.plLote = (out.expRf != null && qRf) ? Math.abs(out.expRf / qRf) : null;
+  /* ⭐ **PISO DE MEIO CONTRATO** (02/12/2026, pedido da mesa: "faça da forma que não vai
+     deixar buraco pra erro"). Só se boleta contrato inteiro: com o alvo em 20,67 o melhor
+     possível é 21, e o resto de 0,33 contrato nenhuma boleta corrige. Quando um contrato
+     pesa muito em #PL, esse resto passava da banda e pintava de amarelo/vermelho uma
+     posição que estava o mais certa possível. A regra exata é "acusar só quando existe uma
+     quantidade INTEIRA melhor que a boletada": o arredondamento ótimo deixa no máximo MEIO
+     contrato de desvio, então desvio ≤ ½ contrato é sempre o melhor possível, e acima disso
+     sempre há quantidade melhor — não esconde erro nenhum. ⛔ Não é "1 contrato inteiro",
+     que esconderia uma boleta errada em 0,9 contrato. Sem posição no RF (`plLote` null) não
+     há piso: a diferença é a exposição inteira e tem de aparecer. */
+  // (1 + 1e-9): exatamente meio contrato é o melhor possível, e o ponto flutuante não pode
+  // empurrar a fronteira para o amarelo.
+  out.tolAbs = Math.max(rfMirrorTol(row), out.plLote ? 0.5 * out.plLote * (1 + 1e-9) : 0);
   out.caso = (out.diff != null)
     ? (Math.abs(out.diff) <= out.tolAbs ? 'ok' : 'fora')
     : (Math.abs(out.rel) <= out.tol ? 'ok' : 'fora');

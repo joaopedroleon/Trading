@@ -324,7 +324,6 @@ function changeTabTrader(tabId, trader) {
   if (activeTraderTab === tabId) loadPositionsForTab(tabId);
 }
 // Nome antigo (o `onchange` do HTML já chama `changeTabTrader`; fica p/ quem chamar de fora).
-function changeOtherTrader(trader) { changeTabTrader('other', trader); }
 
 /* ── Load positions for a tab ────────────────────────────────────────────── */
 // opts.background: carga silenciosa (prefetch) — não mexe na UI global (status/botão).

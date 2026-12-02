@@ -921,7 +921,7 @@ function rfCheckCell(cfg, { mmQty, rfQty, row, mmRow } = {}) {
   if (e.allocTarget == null) {
     return muted('—', 'Alvo não afirmado hoje: ele é derivado dos NAVs ('
       + fmtPct(cfg?.exposure_ratio) + ' da exposição do MM ⇒ NAV do '
-      + rfSleeveFundLabel(cfg) + ' ÷ NAV de MM do ' + (cfg?.traders?.[0] ?? 'trader')
+      + rfSleeveFundLabel(cfg) + ' ÷ NAV de MM do ' + (cfg?._trader ?? cfg?.traders?.[0] ?? 'trader')
       + '), e falta um dos dois nesta data.');
   }
   if (e.allocPct == null) {
@@ -1083,7 +1083,7 @@ function renderRfEscopoAlerta(cfg) {
      interface em pt-BR, dado/ticker em inglês. */
   const BOOK = { Rates: 'juros', Currencies: 'moedas', Equities: 'bolsa', Commodities: 'commodities' };
   const ok   = (cfg.areas_ok ?? []).map(a => BOOK[a] ?? a).join(' e ') || 'juros e moedas';
-  const tr   = cfg.traders?.[0] ?? 'trader';
+  const tr   = cfg._trader ?? ((cfg.traders || []).join(' · ') || 'trader');
   const li = fora.map(x => {
     const exp = (x.pl != null && x.pl_type === 'pct')
       ? ` · ${(x.pl * 100).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}% do NAV` : '';
@@ -1967,7 +1967,7 @@ function _rfCcyCheckCard(cfg, tabId) {
 function rfTargetNote(cfg) {
   const { e, nivel } = _rfDrift(cfg);
   const fundo = rfSleeveFundLabel(cfg);
-  const tr    = cfg?.traders?.[0] ?? 'trader';
+  const tr    = cfg?._trader ?? ((cfg?.traders || []).join(' · ') || 'trader');
   if (nivel === 'semnav') {
     return `<span style="color:var(--yellow)">Alvo não afirmado hoje — falta o NAV do `
          + `${fundo} ou o de MM do ${tr}, e o alvo é derivado dos dois.</span>`;
@@ -2150,7 +2150,6 @@ Não existe `
    é do LIVRO INTEIRO, informação que antes vivia num `(livro)` embaixo do rótulo. */
 function mirrorCheckHead(cfg, extraTip) {
   const tr  = cfg?.trader ?? 'EMota';
-  const tol = (cfg?.rel_tol ?? RF_MIRROR_REL_TOL) * 100;
   const tip = `A mesma alocação de JUROS do ${tr}: os dois carregam a mesma exposição, cada `
     + `um em % do NAV do seu livro (alvo 1:1).
 
@@ -2159,8 +2158,9 @@ function mirrorCheckHead(cfg, extraTip) {
     + `preço e tamanho de contrato cancelam: exp_RF/exp_${tr} = (q_RF/q_${tr}) × (NAV_${tr}/NAV_RF).
 
 `
-    + `✓ = alinhado (±${tol.toLocaleString('en-US', {maximumFractionDigits: 1})}%, e nunca `
-    + `menos que 1 contrato). Fora disso a célula mostra a DIFERENÇA DE EXPOSIÇÃO na unidade `
+    + `✓ = alinhado: desvio de até ${RF_MIRROR_TOL_PL.toLocaleString('en-US')} de #PL por 100 bps `
+    + `(${(RF_MIRROR_TOL_PCT * 100).toLocaleString('en-US', {maximumFractionDigits: 3})}% do NAV nas linhas `
+    + `em %), ou MEIO CONTRATO se ele valer mais — até meio contrato de desvio é o melhor arredondamento possível; amarelo até o dobro. Fora disso a célula mostra a DIFERENÇA DE EXPOSIÇÃO na unidade `
     + `do #PL da linha, com + = o RF carrega mais que o ${tr}.
 
 `
@@ -3103,15 +3103,21 @@ function renderFundBreakTable(mainRows, fundRows, fundNavs, filterFn, offshoreFu
          e ainda assim o desvio de #PL (0,0159) é **3,2× a tolerância** de 0,005, porque UM
          contrato daquela linha vale **0,0488** de #PL no Juros Global. Sem o piso, a coluna
          nasceria VERMELHA num rateio exato, que é o jeito mais rápido de ensinar a mesa a não
-         ler a coluna. É a mesma correção que o Check EMota já carrega ("nunca menor que 1
-         contrato").
+         ler a coluna. O Check EMota tem o piso equivalente (meio contrato, um livro só) desde
+         02/12/2026 — ver `rfMirrorEval`.
          ⚠️ O piso é **por fundo**: um contrato pesa mais no fundo pequeno (0,0488 no Global
          contra 0,0157 no Juros e Moeda), então uma tolerância única usaria a régua de um
          fundo para julgar o outro. Daí o veredito sair do PIOR `desvio ÷ tolerância`, não do
          maior desvio absoluto.
          ⭐ E o desvio em LOTES é o mesmo em todos os fundos por construção (eles somam zero):
          no FFF7 são **0,33 lote** nos dois. É o número acionável, e vai no tooltip. */
-      const _tolDe = x => Math.max(rfMirrorTol(r), x.lote || 0);
+      /* ⭐ Piso EXATO (02/12/2026): com N fundos somando um total inteiro fixo, o melhor
+         rateio possível deixa no máximo (N−1)/N de contrato de desvio num fundo (2 fundos:
+         ½; 3 fundos: ⅔). Até aí é o melhor possível; acima, existe rateio inteiro melhor.
+         Era 1 contrato inteiro, que escondia um rateio errado em 0,9 contrato. */
+      const _nRat  = _emEscopo.length;
+      const _fracLote = (_nRat - 1) / _nRat;
+      const _tolDe = x => Math.max(rfMirrorTol(r), (x.lote || 0) * _fracLote * (1 + 1e-9));
       const _pior  = _emEscopo.reduce((a, x) =>
         (Math.abs(x.pl - groupPl) / _tolDe(x)) > (Math.abs(a.pl - groupPl) / _tolDe(a)) ? x : a);
       const maxDev = Math.abs(_pior.pl - groupPl);
@@ -3142,10 +3148,11 @@ function renderFundBreakTable(mainRows, fundRows, fundNavs, filterFn, offshoreFu
         + `Verde até ${_mirrorDiffTxt(_tolPl, r.pl_type, true).replace('+', '')}, amarelo até `
         + `${_mirrorDiffTxt(2 * _tolPl, r.pl_type, true).replace('+', '')}, vermelho além`
         + (_tolPl > rfMirrorTol(r)
-            ? ` — a faixa é UM CONTRATO daquele fundo, que aqui vale mais do que a régua `
-              + `padrão de ${_mirrorDiffTxt(rfMirrorTol(r), r.pl_type, true).replace('+', '')}: `
-              + `o rateio por NAV não cai em número inteiro e abaixo de um lote não há boleta `
-              + `que corrija.`
+            ? ` — a faixa é ${_nRat === 2 ? 'MEIO contrato' : `${_nRat - 1}/${_nRat} de contrato`} `
+              + `daquele fundo, que aqui vale mais do que a régua padrão de `
+              + `${_mirrorDiffTxt(rfMirrorTol(r), r.pl_type, true).replace('+', '')}: o rateio `
+              + `por NAV não cai em número inteiro, e com ${_nRat} fundos esse é o maior desvio `
+              + `que o MELHOR rateio inteiro pode deixar. Acima disso existe rateio melhor.`
             : ` — a MESMA faixa do Check EMota, porque é a mesma grandeza.`);
       checkPlCell = `<td class="check-cell ${_plCls}" title="${_escHtml(_tip)}">${
         _plCls === 'alloc-ok' ? '✓'
