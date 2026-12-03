@@ -3383,7 +3383,7 @@ function renderSwapDv01Conf(data, mainRows) {
   }
   if (!itens.length) return '';
 
-  const _NL = String.fromCharCode(10);
+  const _FT_NL = String.fromCharCode(10);
   const linhas = itens.map(it => {
     /* ☠️ O nome da linha CONSOLIDADA não identifica a linha: um cluster de swap é agregado
        por família (`SWAP_CLP_CAM`), então duas pernas de vencimentos diferentes em dois
@@ -3411,10 +3411,10 @@ function renderSwapDv01Conf(data, mainRows) {
       return '• ' + c.name + '  ' + Number(c.dias) + 'd  nosso ' + Number(c.calc).toExponential(3)
            + '  risco ' + Number(c.risco).toExponential(3) + '  (' + d + '%)'
            + (c.aprox ? '  [freq. de cupom não conhecida]' : '');
-    }).join(_NL);
+    }).join(_FT_NL);
     const tip = 'O DV01 em uso é o NOSSO (calculado da curva); o do risco (ODS.RISK_QUOTE, '
-      + 'batch de D-1) entra só como conferência.' + _NL
-      + 'Limiar de aviso: ' + String(tol).replace('.', ',') + '% na exposição da linha.' + _NL + _NL
+      + 'batch de D-1) entra só como conferência.' + _FT_NL
+      + 'Limiar de aviso: ' + String(tol).replace('.', ',') + '% na exposição da linha.' + _FT_NL + _FT_NL
       + det;
     return `<div style="margin:2px 0" title="${_escHtml(tip)}">`
       + `<span style="opacity:.55">◦</span> <b>${nome}</b> `

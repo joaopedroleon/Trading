@@ -1228,7 +1228,7 @@ function _enqRealInst(bucket, ck, fund) {
 function _enqSimDeltaCell(ic) {
   if (ic.category !== 'idi_option' && ic.category !== 'option') return '';
   const k = `${ic.bucket}|${ic.ck}`;
-  const v = _enqSim.delta[k];
+  const v = (typeof _enqSim === "undefined") ? null : _enqSim.delta[k];
   const real = _enqRealInst(ic.bucket, ic.ck, null);
   const dReal = real ? real.delta : ic.delta;
   const ph = dReal != null ? _enqNum(dReal, 4) : '—';
@@ -1247,7 +1247,7 @@ function _enqSimDeltaCell(ic) {
    de verdade", e não "zero" — que seria zerar a linha sem querer. */
 function _enqSimQtyInput(ctx, atual) {
   const k = `${ctx.bucket}|${ctx.ck}|${ctx.fund}`;
-  const v = _enqSim.qty[k];
+  const v = (typeof _enqSim === "undefined") ? null : _enqSim.qty[k];
   const real = _enqRealInst(ctx.bucket, ctx.ck, ctx.fund);     // ver `_enqRealInst`
   const qReal = real ? real.final_qty : atual;
   const ph = (qReal != null) ? Math.round(qReal).toLocaleString('pt-BR') : '0';
