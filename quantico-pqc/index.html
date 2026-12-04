@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quântico × Pós-Quântico</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: coluna de leitura única; abre com as duas teses lado a lado (A = computador quântico, B = criptografia pós-quântica) e cada lado mantém sua cor até o fim. */
+:root{
+  --bg:#f6f7f5; --surface:#ffffff; --ink:#18201c; --muted:#5b6660; --line:#dde3df;
+  --jgp:#1f6b4a; --jgp-soft:#e4f0ea;
+  --a:#4b46b8; --a-soft:#ebeafb;          /* lado A: computação quântica */
+  --b:#0f7a76; --b-soft:#e0f3f1;          /* lado B: PQC */
+  --warn:#a35a00; --warn-soft:#fbf0e0; --up:#1d7a45; --dn:#b3261e; --pick:#b8860b; --pick-soft:#fbf4df;
+  --f-display:"Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --f-body:"Inter", "Segoe UI", system-ui, sans-serif;
+  --f-mono:"JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#121614; --surface:#1a201d; --ink:#e6ece8; --muted:#9aa7a0; --line:#2c3531;
+  --jgp:#5cc597; --jgp-soft:#1d3329;
+  --a:#a7a3ff; --a-soft:#26244a; --b:#55d0c8; --b-soft:#163533;
+  --warn:#f0b35c; --warn-soft:#3a2c17; --up:#5cc58a; --dn:#ff8a80; --pick:#e8b84a; --pick-soft:#2e2814; color-scheme:dark }}
+:root[data-theme="dark"]{
+  --bg:#121614; --surface:#1a201d; --ink:#e6ece8; --muted:#9aa7a0; --line:#2c3531;
+  --jgp:#5cc597; --jgp-soft:#1d3329;
+  --a:#a7a3ff; --a-soft:#26244a; --b:#55d0c8; --b-soft:#163533;
+  --warn:#f0b35c; --warn-soft:#3a2c17; --up:#5cc58a; --dn:#ff8a80; --pick:#e8b84a; --pick-soft:#2e2814; color-scheme:dark }
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.6 var(--f-body);}
+.wrap{max-width:1760px;margin:0 auto;padding-block:40px 72px;
+  padding-left:max(16px, env(safe-area-inset-left,0px));padding-right:max(16px, env(safe-area-inset-right,0px));
+  display:flex;flex-direction:column;gap:44px}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.2}
+h1{font-size:clamp(1.8rem,4vw,2.5rem);letter-spacing:-.01em}
+h2{font-size:1.45rem}
+h3{font-size:1.05rem}
+p{margin:0;max-width:120ch}
+.eyebrow{font:600 .72rem/1 var(--f-body);letter-spacing:.12em;text-transform:uppercase;color:var(--jgp)}
+.lead{color:var(--muted);font-size:1.02rem}
+section{display:flex;flex-direction:column;gap:16px}
+.head{display:flex;flex-direction:column;gap:10px}
+.asof{font-size:.82rem;color:var(--muted)}
+ul{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:6px;max-width:120ch}
+.tk{font:500 .8rem var(--f-mono);white-space:nowrap}
+.tag{display:inline-block;font:600 .68rem/1 var(--f-body);letter-spacing:.06em;text-transform:uppercase;
+  padding:4px 7px;border-radius:4px;white-space:nowrap}
+.tag.a{background:var(--a-soft);color:var(--a)} .tag.b{background:var(--b-soft);color:var(--b)}
+.tag.j{background:var(--jgp-soft);color:var(--jgp)} .tag.w{background:var(--warn-soft);color:var(--warn)}
+.muted{color:var(--muted)}
+
+/* duas teses */
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.thesis{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.thesis.a{border-top:4px solid var(--a)} .thesis.b{border-top:4px solid var(--b)}
+.thesis dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:.9rem}
+.thesis dt{color:var(--muted);font-weight:500}
+.thesis dd{margin:0}
+.bridge{background:var(--jgp-soft);border-radius:10px;padding:14px 18px;font-size:.93rem}
+.bridge p{max-width:none}
+
+/* linha do tempo */
+.tl{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:0;border-left:2px solid var(--line);max-width:none}
+.tl li{position:relative;padding:0 0 16px 20px;display:grid;grid-template-columns:96px 1fr;gap:12px}
+.tl li::before{content:"";position:absolute;left:-6px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--muted)}
+.tl li.a::before{background:var(--a)} .tl li.b::before{background:var(--b)} .tl li.j::before{background:var(--jgp)}
+.tl time{font:500 .8rem var(--f-mono);color:var(--muted);padding-top:2px;font-variant-numeric:tabular-nums}
+.tl p{max-width:none}
+
+/* tabelas */
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:.86rem;min-width:720px}
+th{background:var(--jgp);color:#fff;text-align:left;font-weight:600;padding:9px 12px;font-size:.78rem;letter-spacing:.02em}
+.tbl.a th{background:var(--a)} .tbl.b th{background:var(--b)}
+:root[data-theme="dark"] th{color:#0e1210}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) th{color:#0e1210}}
+td{padding:9px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr.grp td{background:var(--bg);font-weight:600;font-size:.78rem;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* callouts */
+.note{border-left:3px solid var(--warn);background:var(--warn-soft);padding:12px 16px;border-radius:0 8px 8px 0;font-size:.9rem}
+.note p{max-width:none}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.fact{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.fact b{font:600 1.35rem var(--f-display);font-variant-numeric:tabular-nums}
+.fact span{font-size:.82rem;color:var(--muted)}
+
+/* matriz de ganhadores */
+.matrix{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cell{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.cell h3{font-size:.95rem}
+.cell p{font-size:.88rem;color:var(--muted)}
+.cell .names{font-size:.88rem}
+
+.check{counter-reset:c;list-style:none;padding:0}
+.check li{counter-increment:c;padding-left:30px;position:relative}
+.check li::before{content:counter(c);position:absolute;left:0;top:1px;width:20px;height:20px;border-radius:50%;
+  background:var(--jgp-soft);color:var(--jgp);font:600 .72rem/20px var(--f-body);text-align:center}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{font:600 .78rem var(--f-body);padding:6px 12px;border-radius:999px;border:1px solid var(--line);
+  background:var(--surface);color:var(--ink);cursor:pointer}
+.chips button[aria-pressed="true"]{background:var(--jgp);border-color:var(--jgp);color:var(--bg)}
+.chips button:focus-visible{outline:2px solid var(--jgp);outline-offset:2px}
+.lvl{font-weight:600;white-space:nowrap}
+.lvl.hi{color:var(--a)} .lvl.md{color:var(--jgp)} .lvl.lo{color:var(--muted)}
+.count{font-size:.82rem;color:var(--muted)}
+
+table.wide{min-width:1240px}
+@media (min-width:1100px){.wrap{padding-left:max(32px, env(safe-area-inset-left,0px));padding-right:max(32px, env(safe-area-inset-right,0px))}}
+td.ret.up{color:var(--up)} td.ret.dn{color:var(--dn)}
+th.num{text-align:right}
+th.sortable{cursor:pointer;user-select:none}
+th.sortable[aria-sort="descending"]::after{content:" \25BC";font-size:.7em}
+th.sortable[aria-sort="ascending"]::after{content:" \25B2";font-size:.7em}
+th.sortable:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+td.papel{min-width:280px}
+tr.ref td{background:var(--bg)}
+.tk sup{color:var(--warn);font-weight:700;margin-left:2px;cursor:help}
+.pk{display:inline-block;font:700 .7rem/1 var(--f-body);background:var(--pick);color:var(--bg);padding:4px 6px;border-radius:4px;margin-right:6px;white-space:nowrap}
+.av{display:inline-block;font:600 .66rem/1 var(--f-body);text-transform:uppercase;letter-spacing:.05em;border:1px solid var(--dn);color:var(--dn);padding:3px 5px;border-radius:4px;margin-right:6px}
+tr.pick td{background:var(--pick-soft)}
+tr.pick td:first-child{box-shadow:inset 3px 0 0 var(--pick)}
+.picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.pcard{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.ptop{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.prole{font:600 .72rem/1.2 var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--pick)}
+.pcard p{font-size:.88rem;max-width:none}
+.pcard p.pfaz{color:var(--muted);padding-bottom:8px;border-bottom:1px solid var(--line)}
+.pcard p b{color:var(--ink)}
+.pnums{font:500 .76rem var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums}
+@media (max-width:1100px){.picks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.picks{grid-template-columns:1fr}}
+
+.src{font-size:.82rem;color:var(--muted)}
+.src ol{margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:4px}
+a{color:var(--jgp)}
+a:focus-visible{outline:2px solid var(--jgp);outline-offset:2px}
+footer{font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);padding-top:14px}
+
+@media (max-width:720px){
+  .duo,.matrix{grid-template-columns:1fr}
+  .facts{grid-template-columns:1fr}
+  .tl li{grid-template-columns:1fr;gap:2px}
+}
+</style>
+<style id="explain-css">
+.explain{display:flex;flex-direction:column;gap:14px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:20px}
+.explain{border-top:4px solid var(--jgp)} .explain.a{border-top:4px solid var(--a)} .explain.b{border-top:4px solid var(--b)}
+.explain h3{font-size:1rem}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.step{background:var(--bg);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.explain.a .step b:first-child{color:var(--a)} .explain.b .step b:first-child{color:var(--b)}
+.step p{font-size:.86rem;max-width:none}
+.gloss{margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.gloss>div{border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
+.gloss dt{font:600 .9rem var(--f-display);margin-bottom:4px}
+.explain.a .gloss dt{color:var(--a)} .explain.b .gloss dt{color:var(--b)}
+.gloss dd{margin:0;font-size:.84rem}
+.gloss .who{display:block;margin-top:6px;font:500 .74rem var(--f-mono);color:var(--muted)}
+@media (max-width:1100px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.gloss{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.steps,.gloss{grid-template-columns:1fr}}
+
+
+/* celular: tabela vira cartões (uma empresa por bloco) */
+.m-sort{display:none}
+@media (max-width:720px){
+  .tbl{overflow:visible;border:0;background:transparent}
+  .tbl table,table.wide{min-width:0;display:block}
+  .tbl thead{display:none}
+  .tbl tbody{display:flex;flex-direction:column;gap:10px}
+  .tbl tr{display:block;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .tbl tr[hidden]{display:none}
+  .tbl td{display:flex;justify-content:space-between;gap:12px;border:0;padding:4px 0;text-align:right;min-width:0}
+  .tbl td::before{content:attr(data-label);color:var(--muted);font:500 .74rem/1.5 var(--f-body);text-align:left;flex:0 0 auto;max-width:45%}
+  .tbl td:first-child{display:block;text-align:left;font-size:1rem;padding-bottom:6px;border-bottom:1px solid var(--line);margin-bottom:4px}
+  .tbl td:first-child::before{content:none}
+  .tbl td.papel,.tbl td.long{display:block;text-align:left;min-width:0;padding-top:6px}
+  .tbl td.papel::before,.tbl td.long::before{display:block;max-width:none;margin-bottom:2px}
+  .tbl tr.grp{background:transparent;border:0;padding:8px 0 0}
+  .tbl tr.grp td{border:0;margin:0;padding:0;font:600 .74rem var(--f-body);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .tbl tr.pick{border-left:4px solid var(--pick)}
+  .tbl tr.pick td{background:transparent;box-shadow:none}
+  .tbl tr.pick{background:var(--pick-soft)}
+  .tbl tr.ref{background:var(--bg)}
+  .tbl td:empty{display:none}
+  #tk-table tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:10px;row-gap:6px}
+  #tk-table tr[hidden]{display:none}
+  #tk-table td{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;padding:0;gap:0}
+  #tk-table td::before{max-width:none;font-size:.7rem}
+  #tk-table td:first-child{grid-column:1/-1;flex-direction:row;align-items:center;margin:0;padding-bottom:6px}
+  #tk-table td:nth-child(2),#tk-table td.papel{grid-column:1/-1}
+  #tk-table td:nth-child(2){flex-direction:row;gap:6px;font-weight:600}
+  #tk-table td:nth-child(2)::before{content:none}
+  #tk-table td.papel{padding-top:2px}
+  .m-sort{display:flex;align-items:center;gap:8px;font-size:.86rem;color:var(--muted)}
+  .m-sort select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+}
+</style>
+
+<div class="wrap">
+
+<header class="head">
+  <span class="eyebrow">Estudo rápido · Tecnologia</span>
+  <h1>Quântico × Pós-Quântico</h1>
+  <p class="lead">Duas teses que andam juntas e são opostas: quem <b>constrói</b> o computador quântico, que um dia quebra a criptografia de hoje, e quem <b>vende a defesa</b>, a criptografia pós-quântica (PQC). Mapa de empresas e de onde pode sair receita de verdade.</p>
+  <span class="asof">Posição em 03/12/2026 (preços de 04/12) · fontes: newsflow JGP (Reuters, Bloomberg, FT, WSJ, CNBC, MIT Tech Review) + conhecimento público até meados de 2026 · mapa de estudo, não recomendação</span>
+</header>
+
+<section>
+  <div class="duo">
+    <div class="thesis a">
+      <span class="tag a">Lado A · Computação quântica</span>
+      <h3>Construir a máquina</h3>
+      <dl>
+        <dt>O que é</dt><dd>Hardware novo, que usa qubits para resolver problemas fora do alcance de computadores clássicos (química, materiais, otimização e quebra de RSA/ECC).</dd>
+        <dt>Prazo</dt><dd>Longo. IBM mira máquina tolerante a falhas (Starling) em 2029; Casa Branca fixou 2028 para uso científico.</dd>
+        <dt>Perfil</dt><dd>Aposta binária, queima de caixa, diluição frequente, muita rota tecnológica competindo.</dd>
+        <dt>Motor</dt><dd>Dinheiro público (EUA trocando subsídio por ações), big techs, IPOs.</dd>
+      </dl>
+    </div>
+    <div class="thesis b">
+      <span class="tag b">Lado B · Criptografia pós-quântica</span>
+      <h3>Trocar a fechadura</h3>
+      <dl>
+        <dt>O que é</dt><dd>Algoritmos novos (ML-KEM, ML-DSA, SLH-DSA, padronizados pelo NIST em 2024) que rodam em computador comum e resistem ao quântico.</dd>
+        <dt>Prazo</dt><dd>Agora. NSA pediu migração imediata em 02/12/2026; NIST deprecia RSA/ECC em 2030 e proíbe em 2035.</dd>
+        <dt>Perfil</dt><dd>Ciclo de atualização forçado por regulação: mais previsível, mas boa parte vira recurso grátis dentro de software.</dd>
+        <dt>Motor</dt><dd>Prazos regulatórios, "colhe agora, decifra depois" e, desde esta semana, o risco vindo de IA.</dd>
+      </dl>
+    </div>
+  </div>
+  <div class="bridge"><p><b>O que liga os dois:</b> quanto mais rápido o lado A avança, mais urgente fica o lado B. Uma empresa aparece nos dois: a <b>IBM</b> constrói computador quântico e vende migração para PQC (IBM Quantum Safe). O fato novo de dezembro é que a pressão sobre o lado B agora também vem da <b>IA</b>, não só do quântico.</p></div>
+</section>
+
+<section>
+  <div class="head">
+    <span class="eyebrow">Linha do tempo</span>
+    <h2>Como o tema esquentou</h2>
+  </div>
+  <ol class="tl">
+    <li class="b"><time>ago/2024</time><p>NIST publica os três primeiros padrões pós-quânticos (FIPS 203, 204, 205).</p></li>
+    <li class="a"><time>23/10/2025</time><p>WSJ e Bloomberg: governo Trump negocia participação acionária em empresas de computação quântica em troca de verba do CHIPS Act, no molde do acordo da Intel (~10%). IonQ, Rigetti e D-Wave sobem 10–20% no dia.</p></li>
+    <li class="a"><time>21/05/2026</time><p>Departamento de Comércio assina cartas de intenção com 9 empresas, cerca de <b>US$ 2 bi</b> em participações. IBM leva US$ 1 bi; GlobalFoundries US$ 375 mi. IonQ fica de fora.</p></li>
+    <li class="a"><time>mai/2026</time><p>IBM anuncia a <b>Anderon</b>, subsidiária-fundição de wafers para processadores quânticos: US$ 1 bi do governo + US$ 1 bi da IBM. O governo fica com ações, sem governança. A IBM promete mais US$ 9 bi em 5 anos.</p></li>
+    <li class="a"><time>04/06/2026</time><p>IPO da <b>Quantinuum</b> (Honeywell) na Nasdaq: US$ 1,68 bi captados, valor de mercado ~US$ 17,6 bi, alta de 13% na estreia.</p></li>
+    <li class="j"><time>22/06/2026</time><p>Trump assina ordens executivas: meta de computador quântico útil para pesquisa em 2028 e ordem às agências para se prepararem para a quebra da criptografia <b>antes do esperado</b>.</p></li>
+    <li class="a"><time>set/2026</time><p>Comércio finaliza ~US$ 300 mi em acordos com D-Wave, Rigetti, Quantinuum e outras, com participação minoritária <span class="muted">(imprensa taiwanesa, tradução automática)</span>.</p></li>
+    <li class="b"><time>ago–set/2026</time><p>Fabricantes de chip lançam produtos com PQC embutida: NXP (MCU MCX A5), Lattice (FPGA Mach-N2), chips taiwaneses compatíveis com NIST.</p></li>
+    <li class="b"><time>30/11/2026</time><p><b>Anthropic</b> publica artigos sobre fragilidades teóricas na criptografia de reticulados, a base do ML-KEM e do ML-DSA (detalhe abaixo).</p></li>
+    <li class="b"><time>02/12/2026</time><p><b>NSA</b> pede migração imediata dos sistemas de segurança nacional para o CNSA 2.0, citando descobertas de IA reveladas ao governo.</p></li>
+    <li class="b"><time>03/12/2026</time><p>Amazon, Anthropic, Apple, Cloudflare, Google, Microsoft, OpenAI e Oracle assinam nota conjunta pedindo migração acelerada. No pré-mercado: Cloudflare +10%; CrowdStrike, Palo Alto, IBM e IonQ +6% a +10%.</p></li>
+  </ol>
+</section>
+
+<section>
+  <div class="head">
+    <span class="eyebrow">O fato desta semana</span>
+    <h2>O que a Anthropic achou, e o que não achou</h2>
+  </div>
+  <ul>
+    <li>Um algoritmo que resolve <b>mais rápido que os melhores métodos conhecidos</b> os problemas matemáticos por trás do ML-KEM e do ML-DSA, <b>mas só para chaves muito grandes</b> e exigindo computação quântica em larga escala.</li>
+    <li>O grupo de revisão independente (CIRG, 21 criptógrafos) chamou a escala do ataque de "galáctica". Os ataques anteriores já estavam fora de alcance prático.</li>
+    <li>Anthropic: "ML-KEM e ML-DSA continuam entre os algoritmos de chave pública mais fortes", mas os resultados <b>reduzem a confiança de longo prazo</b> nos reticulados estruturados.</li>
+    <li>Recomendação de todos (Anthropic, CIRG, NSA): <b>não adiar</b> a migração. Ficar no RSA/ECC é pior, porque esses quebram com muito menos recurso quântico.</li>
+    <li>O CIRG espera que o ataque seja melhorado em breve. A dúvida é se a melhora chega a baratear a quebra dos padrões do NIST.</li>
+  </ul>
+  <div class="note"><p><b>Leitura para investimento:</b> o achado acelera o lado B (urgência, regulador agindo, big techs alinhadas) e muda o que se compra. Quem vende só "um algoritmo embutido" fica mais exposto. Quem vende <b>cripto-agilidade</b> (inventário de criptografia, gestão de chaves e certificados, troca de algoritmo por configuração) ganha argumento, porque pode ser preciso trocar de novo.</p></div>
+</section>
+
+<section>
+  <div class="head">
+    <span class="eyebrow">Lado A</span>
+    <h2>Computação quântica: quem é quem</h2>
+    <p class="muted">As empresas disputam várias rotas tecnológicas e ninguém sabe qual vence. Por isso o governo americano espalhou o dinheiro entre todas.</p>
+  </div>
+  <div class="explain a">
+    <h3>Como funciona, em linguagem simples</h3>
+    <div class="steps">
+      <div class="step"><b>1 · Bit × qubit</b><p>O computador comum trabalha com <b>bits</b>, que valem 0 ou 1. O computador quântico usa <b>qubits</b>, que podem ficar numa combinação de 0 e 1 ao mesmo tempo (<b>superposição</b>) e ser ligados entre si de modo que o estado de um depende do outro (<b>emaranhamento</b>). Com isso a máquina explora muitas possibilidades de uma vez.</p></div>
+      <div class="step"><b>2 · Não é mais rápido em tudo</b><p>Ele não substitui o computador comum. Só ganha em problemas com uma estrutura matemática específica: simular moléculas e materiais (remédios, baterias), alguns problemas de otimização e <b>fatorar números gigantes</b> (o <b>algoritmo de Shor</b>). Este último é o que quebra a criptografia atual: o lado A é a ameaça que cria o lado B.</p></div>
+      <div class="step"><b>3 · O problema é o erro</b><p>Qubits são frágeis: calor, vibração ou ruído desfazem o estado (<b>decoerência</b>) e geram erro. As máquinas de hoje têm de centenas a poucos milhares de qubits e erram demais para tarefas úteis longas.</p></div>
+      <div class="step"><b>4 · O marco que importa</b><p><b>Tolerância a falhas</b>: juntar muitos qubits físicos para formar um <b>qubit lógico</b> confiável, corrigindo os erros em tempo real. É o que a IBM promete para 2029 (Starling). Uma estimativa do Google de 2025 fala em menos de 1 milhão de qubits físicos, rodando cerca de uma semana, para quebrar RSA-2048, a criptografia mais comum hoje.</p></div>
+    </div>
+    <h3>As "rotas": jeitos diferentes de fazer um qubit</h3>
+    <p class="muted">Ninguém sabe qual vai vencer. É como os primeiros anos do automóvel, com motores a vapor, elétricos e a combustão competindo. Por isso a coluna "Rota" da tabela importa.</p>
+    <dl class="gloss">
+      <div><dt>Supercondutor</dt><dd>Circuitos elétricos minúsculos resfriados a quase o zero absoluto (−273 °C) em geladeiras especiais. Operam rápido, mas exigem muita refrigeração e fiação. <span class="who">IBM, Google, Rigetti</span></dd></div>
+      <div><dt>Íon aprisionado</dt><dd>Átomos com carga elétrica, presos no vácuo por campos elétricos e controlados por laser. Muito precisos (erram pouco), porém mais lentos e difíceis de ampliar. <span class="who">IonQ, Quantinuum</span></dd></div>
+      <div><dt>Átomo neutro</dt><dd>Átomos sem carga segurados por "pinças" de laser numa grade. Fáceis de ter em grande número; o desafio é a precisão. <span class="who">Atom Computing, Infleqtion, Pasqal</span></dd></div>
+      <div><dt>Fotônico</dt><dd>O qubit é uma partícula de luz (fóton) num chip óptico. Precisa de menos frio e pode usar fábricas de chip existentes; perder fótons no caminho é o problema. <span class="who">PsiQuantum, Xanadu, QCI</span></dd></div>
+      <div><dt>Spin em silício</dt><dd>Um elétron preso num chip muito parecido com os de hoje. A promessa é fabricar nas mesmas fábricas da indústria de semicondutores. <span class="who">Diraq, Intel</span></dd></div>
+      <div><dt>Topológico</dt><dd>Qubit desenhado para ser protegido do erro pela própria física. Seria um salto, mas ainda é pouco comprovado. <span class="who">Microsoft</span></dd></div>
+      <div><dt>Annealing</dt><dd>Máquina quântica especializada em problemas de otimização (achar a melhor combinação). <b>Não</b> é um computador quântico universal e não roda o algoritmo que quebra criptografia. <span class="who">D-Wave</span></dd></div>
+      <div><dt>Pure play</dt><dd>Empresa cujo negócio inteiro é o tema. Sobe e cai muito mais com as notícias do que um grupo grande onde o tema é uma linha pequena.</dd></div>
+      <div><dt>Picks and shovels</dt><dd>"Picaretas e pás": quem vende ferramenta para todos os garimpeiros ganha sem precisar achar ouro. Aqui: fábrica de chip, wafer, refrigeração, eletrônica de controle, GPU.</dd></div>
+      <div><dt>Wafer / fundição</dt><dd><b>Wafer</b> é o disco de silício onde se fabricam os chips. <b>Fundição</b> é a fábrica que produz chips sob encomenda para quem só os projeta.</dd></div>
+      <div><dt>QKD (≠ PQC)</dt><dd>Distribuição quântica de chaves: usa fótons por fibra ou satélite para trocar uma senha de forma que espionagem seja detectada. Exige hardware e cabo dedicados, por isso é nicho. Não confundir com PQC, que é só software.</dd></div>
+      <div><dt>CHIPS Act / participação</dt><dd>Lei americana de 2022 com verbas para semicondutores. O governo Trump passou a trocar parte dessas verbas por <b>ações</b> das empresas (Intel, IBM, Rigetti…): vira sócio em vez de doador.</dd></div>
+    </dl>
+  </div>
+
+  <div class="facts">
+    <div class="fact"><b>US$ 2 bi</b><span>participações do Comércio em 9 empresas (cartas de intenção, mai/2026)</span></div>
+    <div class="fact"><b>US$ 16–37 bi</b><span>receita + investimento do setor em 2030 (McKinsey; ~US$ 4 bi em 2024)</span></div>
+    <div class="fact"><b>US$ 90–170 bi</b><span>mercado de provedores de computação quântica em 2040 (BCG)</span></div>
+  </div>
+  <div class="tbl a"><table>
+    <thead><tr><th>Empresa</th><th>Ticker</th><th>Rota</th><th>Governo EUA</th><th>O que olhar</th></tr></thead>
+    <tbody>
+      <tr class="grp"><td colspan="5">Grandes, com quântico como uma linha entre várias</td></tr>
+      <tr><td><b>IBM</b></td><td class="tk">IBM</td><td>Supercondutor</td><td class="num">US$ 1 bi (Anderon)</td><td>Roadmap mais explícito (Starling 2029, máquina maior em 2033); fundição própria vendendo wafer a terceiros; também vende PQC.</td></tr>
+      <tr><td><b>Google</b></td><td class="tk">GOOGL</td><td>Supercondutor</td><td class="num">—</td><td>Chip Willow; algoritmo verificável 13.000× mais rápido que supercomputador (out/2025).</td></tr>
+      <tr><td><b>Microsoft</b></td><td class="tk">MSFT</td><td>Topológico</td><td class="num">—</td><td>Aposta mais arriscada; afirma ter feito avanço no último ano.</td></tr>
+      <tr><td><b>Honeywell</b> → Quantinuum</td><td class="tk">HON · QNT</td><td>Íon aprisionado</td><td class="num">US$ 100 mi</td><td>IPO em jun/2026 a ~US$ 17,6 bi; Honeywell segue acionista.</td></tr>
+      <tr><td><b>Nvidia</b></td><td class="tk">NVDA</td><td>Não constrói qubit</td><td class="num">—</td><td>Investe em PsiQuantum e Quantinuum; vende a parte clássica (GPU, software) que controla e simula as máquinas.</td></tr>
+      <tr class="grp"><td colspan="5">Pure plays listadas: voláteis, dependentes de captação</td></tr>
+      <tr><td><b>IonQ</b></td><td class="tk">IONQ</td><td>Íon aprisionado</td><td class="num">fora da lista</td><td>Captou US$ 2 bi com a Susquehanna (out/2025); controla a ID Quantique (QKD). Ausência da lista do Comércio chamou atenção.</td></tr>
+      <tr><td><b>D-Wave</b></td><td class="tk">QBTS</td><td>Annealing</td><td class="num">sim</td><td>Rota de otimização, não universal; maior alta no anúncio de maio (+20%).</td></tr>
+      <tr><td><b>Rigetti</b></td><td class="tk">RGTI</td><td>Supercondutor</td><td class="num">US$ 100 mi</td><td>Dinheiro direcionado a leitura, criogenia e fabricação de chip.</td></tr>
+      <tr><td><b>Quantum Computing Inc.</b></td><td class="tk">QUBT</td><td>Fotônico</td><td class="num">em conversa (2025)</td><td>Menor e mais especulativa do grupo.</td></tr>
+      <tr><td><b>Infleqtion</b></td><td class="tk">INFQ</td><td>Átomo neutro</td><td class="num">US$ 100 mi</td><td>Acordo de SPAC de US$ 1,8 bi (set/2025).</td></tr>
+      <tr class="grp"><td colspan="5">Privadas relevantes (sinal de preço para o setor)</td></tr>
+      <tr><td><b>PsiQuantum</b></td><td class="muted">privada</td><td>Fotônico</td><td class="num">US$ 100 mi</td><td>Avaliada em US$ 7 bi (set/2025); investidores incluem Nvidia e a 1789 Capital (ligada a Trump Jr.).</td></tr>
+      <tr><td><b>Atom Computing</b></td><td class="muted">privada</td><td>Átomo neutro</td><td class="num">US$ 100 mi</td><td>—</td></tr>
+      <tr><td><b>Diraq</b></td><td class="muted">privada</td><td>Spin em silício</td><td class="num">até US$ 38 mi</td><td>Rota compatível com fábrica de chip convencional.</td></tr>
+      <tr><td><b>IQM · Pasqal · Xanadu</b></td><td class="muted">privadas · Xanadu: XNDU</td><td>Vários</td><td class="num">—</td><td>Europa e Canadá; rodadas com avaliação acima de US$ 1 bi.</td></tr>
+      <tr class="grp"><td colspan="5">Picks and shovels (vendem para todas as rotas)</td></tr>
+      <tr><td><b>GlobalFoundries</b></td><td class="tk">GFS</td><td>Fabricação</td><td class="num">US$ 375 mi</td><td>Fábrica americana para chips quânticos; ganha seja qual for a rota em silício.</td></tr>
+      <tr><td><b>IBM Anderon</b></td><td class="muted">subsidiária</td><td>Wafers</td><td class="num">US$ 1 bi</td><td>Vai vender wafer para concorrentes e captar fora.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="note"><p><b>Riscos do lado A:</b> receita pequena perto do valor de mercado; ninguém sabe qual rota vence; a ação acompanha manchete e dinheiro público; diluição recorrente; conflito de interesse político nos aportes (FT: PsiQuantum e D-Wave têm ligações com o governo). As cartas de intenção de maio não eram finais.</p></div>
+</section>
+
+<section>
+  <div class="head">
+    <span class="eyebrow">Lado B</span>
+    <h2>Criptografia pós-quântica: onde há receita</h2>
+    <p class="muted">Filtro central: na maior parte da cadeia, PQC é uma atualização de software sem cobrança extra. Receita incremental só aparece onde há <b>hardware para trocar</b>, <b>certificação</b> ou <b>projeto de migração</b>.</p>
+  </div>
+  <div class="explain b">
+    <h3>Como funciona, em linguagem simples</h3>
+    <div class="steps">
+      <div class="step"><b>1 · Dois tipos de criptografia</b><p><b>Simétrica</b> (ex.: AES): a mesma chave tranca e destranca, como a chave de casa. É rápida e cifra o grosso dos dados. <b>Assimétrica ou de chave pública</b> (ex.: <b>RSA</b>, <b>curvas elípticas/ECC</b>): cada um tem um par, uma chave pública que todos veem (o cadeado aberto) e uma privada que só o dono tem.</p></div>
+      <div class="step"><b>2 · Para que serve a de chave pública</b><p>Duas coisas: <b>combinar uma senha</b> entre dois lados que nunca se falaram (seu celular e o servidor do banco) e <b>assinar</b>, isto é, provar quem mandou (que a atualização veio mesmo da Apple, que o site é mesmo do banco). Está no cadeado do navegador, no app do banco, no Pix, no cartão com chip, no WhatsApp e no certificado digital da empresa.</p></div>
+      <div class="step"><b>3 · Onde o quântico entra</b><p>A segurança do RSA e da ECC vem de problemas que o computador comum leva bilhões de anos para resolver, como fatorar um número gigante. O <b>algoritmo de Shor</b>, num computador quântico grande, resolve em horas ou dias. A <b>simétrica</b> sofre pouco: basta usar chaves maiores. O problema está todo na de chave pública.</p></div>
+      <div class="step"><b>4 · Por que agir antes da máquina existir</b><p><b>"Colhe agora, decifra depois":</b> quem grava hoje o tráfego cifrado poderá ler tudo quando o computador quântico chegar. Além disso, trocar a criptografia de um banco ou de um país leva de 5 a 10 anos. Por isso os governos deram prazo agora.</p></div>
+    </div>
+    <h3>A solução: criptografia pós-quântica (PQC)</h3>
+    <p class="muted">São algoritmos novos de chave pública, baseados em problemas que nem o computador quântico resolve fácil. Rodam em computador e celular comuns: a troca é de software e, onde o software não pode ser trocado, de chip.</p>
+    <dl class="gloss">
+      <div><dt>ML-KEM (Kyber)</dt><dd>O novo padrão para <b>combinar a senha</b> entre dois lados. Substitui o RSA/ECC nessa função. Já é usado por Chrome, Cloudflare, Apple e Signal.</dd></div>
+      <div><dt>ML-DSA (Dilithium) · SLH-DSA</dt><dd>Os novos padrões de <b>assinatura digital</b>. O SLH-DSA é mais lento, mas usa matemática mais conservadora, baseada em funções de hash: é a reserva caso o reticulado tenha problema.</dd></div>
+      <div><dt>Reticulado (lattice)</dt><dd>A matemática por trás do ML-KEM e do ML-DSA. Imagine uma grade de pontos em centenas de dimensões, com um pouco de "ruído": achar o ponto certo sem a chave é muito difícil, com ela é fácil. Foi aqui que a Anthropic achou uma fragilidade teórica.</dd></div>
+      <div><dt>Híbrido</dt><dd>Usar o algoritmo antigo e o novo ao mesmo tempo, somando a proteção dos dois. É como a migração está sendo feita: se o novo tiver defeito, o antigo ainda segura.</dd></div>
+      <div><dt>NIST · CNSA 2.0 · FIPS</dt><dd><b>NIST</b> é o órgão americano que escolhe os padrões. <b>CNSA 2.0</b> é a lista de algoritmos que a NSA exige nos sistemas de segurança nacional. <b>FIPS/CMVP</b> é a certificação que governo e banco exigem antes de comprar um produto de criptografia.</dd></div>
+      <div><dt>Cripto-agilidade</dt><dd>Montar os sistemas para trocar de algoritmo mudando uma configuração, sem reescrever o software. Depois do achado da Anthropic, virou prioridade, porque pode ser preciso trocar de novo.</dd></div>
+      <div><dt>Inventário criptográfico (CBOM)</dt><dd>O primeiro passo da migração: descobrir onde existe criptografia na empresa (sistemas, servidores, contratos de fornecedor). Quase ninguém sabe, e virou produto de software e de consultoria.</dd></div>
+      <div><dt>HSM</dt><dd>"Hardware Security Module": um computador-cofre lacrado onde ficam as chaves mais importantes de um banco ou autoridade certificadora. A chave nunca sai de lá, e qualquer tentativa de abrir apaga tudo. Para ter PQC, muitas vezes é preciso trocar o aparelho. <span class="who">Thales, Entrust, Utimaco</span></dd></div>
+      <div><dt>Certificado digital · PKI</dt><dd>O certificado é a "carteira de identidade" de um site, servidor ou pessoa, emitida por uma autoridade certificadora. A <b>PKI</b> é toda a estrutura de emitir, renovar e cancelar esses certificados. Todos terão de ser reemitidos com assinatura PQC. <span class="who">DigiCert, Sectigo, Venafi (Palo Alto)</span></dd></div>
+      <div><dt>TLS / HTTPS</dt><dd>O protocolo por trás do cadeado no navegador. É onde a migração começou: o navegador e o site combinam a senha com ML-KEM.</dd></div>
+      <div><dt>Firewall · VPN</dt><dd><b>Firewall</b> é o equipamento que filtra o que entra e sai da rede de uma empresa. <b>VPN</b> é o túnel cifrado que liga escritórios e quem trabalha de casa. Os aparelhos antigos não suportam PQC e precisam ser trocados. <span class="who">Palo Alto, Fortinet, Cisco</span></dd></div>
+      <div><dt>CDN</dt><dd>Rede de servidores espalhados pelo mundo que entrega sites mais rápido e os protege de ataques. Fica no meio entre o usuário e o site, então é ela que faz a criptografia, e pode ligar PQC para milhões de sites de uma vez. <span class="who">Cloudflare, Akamai</span></dd></div>
+      <div><dt>Zero trust · SASE</dt><dd>Modelo de segurança em que nenhum acesso é confiável por padrão, nem de dentro da rede: tudo é verificado, via nuvem. <span class="who">Zscaler, Palo Alto (Prisma)</span></dd></div>
+      <div><dt>Elemento seguro</dt><dd>Chip pequeno e à prova de violação que guarda chaves dentro de cartão, passaporte, celular, carro ou medidor. Não se atualiza por software, então o chip inteiro tem de ser redesenhado. <span class="who">NXP, Infineon, STMicro</span></dd></div>
+      <div><dt>Microcontrolador (MCU)</dt><dd>Chip-computador simples que controla um aparelho: freio do carro, máquina industrial, eletrodoméstico. As versões novas já vêm com PQC embutida. <span class="who">NXP, STMicro, Infineon</span></dd></div>
+      <div><dt>FPGA</dt><dd>Chip que pode ser reprogramado depois de fabricado. É usado em rede, telecom e defesa justamente porque permite trocar algoritmo sem trocar o hardware. <span class="who">Lattice</span></dd></div>
+      <div><dt>IP de semicondutor</dt><dd>"Blocos de desenho" de chip que uma empresa licencia para outras incorporarem no seu projeto, cobrando royalty. <span class="who">Rambus</span></dd></div>
+      <div><dt>Endpoint</dt><dd>Cada computador, celular ou servidor ligado à rede. Segurança de endpoint é o "antivírus moderno" que vigia cada aparelho. <span class="who">CrowdStrike</span></dd></div>
+    </dl>
+  </div>
+
+  <div class="tbl b"><table>
+    <thead><tr><th>Elo</th><th>Empresas</th><th>Ticker</th><th>Como monetiza</th><th>Sinal recente</th></tr></thead>
+    <tbody>
+      <tr><td><b>Gestão de chaves / HSM</b></td><td>Thales, IBM; Entrust, Utimaco, Futurex (privadas)</td><td class="tk">HO FP · IBM</td><td>Troca de HSM com certificação PQC; banco e governo são obrigados</td><td>NSA exige CNSA 2.0 em sistema de segurança nacional</td></tr>
+      <tr><td><b>Certificados / PKI / identidade</b></td><td>Palo Alto (CyberArk → Venafi); DigiCert, Sectigo, Keyfactor (privadas)</td><td class="tk">PANW</td><td>Refazer toda a PKI; gestão do ciclo de vida de certificado vira produto</td><td>Mais forte após o achado da Anthropic (cripto-agilidade)</td></tr>
+      <tr><td><b>Rede, CDN e segurança</b></td><td>Cloudflare, Akamai, Zscaler, Palo Alto, Fortinet, Cisco, CrowdStrike</td><td class="tk">NET · AKAM · ZS · FTNT · CSCO · CRWD</td><td>Tráfego já migrado (Cloudflare) e troca de appliance antigo de VPN/firewall</td><td>Cloudflare +10% em 03/12; CEO: "isso não é mais um treino"</td></tr>
+      <tr><td><b>Chips e elementos seguros</b></td><td>Infineon, NXP, STMicro, Lattice; Rambus (IP)</td><td class="tk">IFX GY · NXPI · STM · LSCC · RMBS</td><td>Redesenho de chip de cartão, carro, IoT e indústria, que não se atualiza por software</td><td>NXP MCX A5 (ago/26); Lattice Mach-N2 (set/26)</td></tr>
+      <tr><td><b>Consultoria / inventário</b></td><td>IBM Consulting, Accenture, Capgemini, Thales; SandboxAQ, QuSecure (privadas)</td><td class="tk">IBM · ACN · CAP FP</td><td>Projetos de vários anos: inventário, priorização, migração</td><td>Bolsas e reguladores financeiros (ex.: Taiwan) já organizam a migração</td></tr>
+      <tr><td><b>Plataformas</b></td><td>Google, Microsoft, Amazon, Apple, Oracle</td><td class="tk">GOOGL · MSFT · AMZN · AAPL · ORCL</td><td>Pouca receita direta; PQC é defesa do próprio negócio e item de nuvem</td><td>Assinaram a nota conjunta de 03/12</td></tr>
+      <tr><td><b>Pure plays pequenas</b></td><td>SEALSQ, Arqit</td><td class="tk">LAES · ARQQ</td><td>Narrativa maior que a receita</td><td>Sobem em qualquer manchete; cautela</td></tr>
+    </tbody>
+  </table></div>
+  <div class="note"><p><b>Prazos que viram receita:</b> NSA/CNSA 2.0 (compras novas de segurança nacional com PQC a partir de 2027); NIST (RSA/ECC obsoletos em 2030, proibidos em 2035); UE (começar em 2026, infraestrutura crítica até 2030); Reino Unido (marcos em 2028, 2031 e 2035). Depois de 02/12/2026 o calendário tende a <b>adiantar</b>, não atrasar.</p></div>
+</section>
+
+<section>
+  <div class="head">
+    <span class="eyebrow">Síntese</span>
+    <h2>Potenciais ganhadores, por tipo de aposta</h2>
+  </div>
+  <div class="matrix">
+    <div class="cell">
+      <span class="tag b">Mais previsível</span>
+      <h3>Ciclo de troca forçado (lado B)</h3>
+      <p>Hardware que não aceita atualização e precisa de certificação. Demanda com prazo regulatório.</p>
+      <div class="names">Thales · NXP · Infineon · STMicro · Lattice · Rambus</div>
+    </div>
+    <div class="cell">
+      <span class="tag b">Ganha com o achado da Anthropic</span>
+      <h3>Cripto-agilidade (lado B)</h3>
+      <p>Se o algoritmo puder ter de mudar de novo, vale quem gerencia chaves, certificados e inventário.</p>
+      <div class="names">Palo Alto (CyberArk/Venafi) · Cloudflare · IBM · Accenture</div>
+    </div>
+    <div class="cell">
+      <span class="tag j">Dos dois lados</span>
+      <h3>Exposição às duas teses</h3>
+      <p>Ganha se o quântico chegar (constrói) e enquanto ele não chega (vende a defesa). Mais diversificado, menos alavancado ao tema.</p>
+      <div class="names">IBM · Google · Honeywell (Quantinuum)</div>
+    </div>
+    <div class="cell">
+      <span class="tag a">Aposta binária</span>
+      <h3>Pure plays de computação quântica (lado A)</h3>
+      <p>Retorno assimétrico se a rota vencer; queima de caixa e diluição se não. Picks and shovels reduzem o risco de rota.</p>
+      <div class="names">IonQ · Rigetti · D-Wave · QCI · <span class="muted">menor risco de rota:</span> GlobalFoundries</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="head">
+    <span class="eyebrow">Próximos passos</span>
+    <h2>Como aprofundar empresa por empresa</h2>
+  </div>
+  <ol class="check">
+    <li><b>Certificação NIST (CAVP/CMVP, csrc.nist.gov):</b> lista, por fornecedor, as implementações validadas de ML-KEM e ML-DSA. Governo e banco só compram o que é validado.</li>
+    <li><b>Teleconferências de resultado:</b> PQC aparece como receita, pipeline ou SKU próprio, ou só como roadmap? A pergunta é se tem preço ou se é grátis.</li>
+    <li><b>Base instalada de hardware:</b> quanto da receita vem de equipamento que precisa ser trocado (HSM, appliance, chip embarcado).</li>
+    <li><b>Lado A:</b> marcos técnicos contra o roadmap (IBM 2029), caixa e diluição, status final das cartas de intenção do Comércio.</li>
+    <li><b>Reação a 02–03/12:</b> quem sobe com a manchete e quem tem receita para sustentar a alta; acompanhar nas próximas semanas.</li>
+  </ol>
+</section>
+
+<section id="tickers">
+  <div class="head">
+    <span class="eyebrow">Universo de tickers</span>
+    <h2>Todas as empresas listadas citadas</h2>
+    <p class="muted">Ticker no formato Bloomberg. <b>Lado</b>: A = computação quântica, B = criptografia pós-quântica. <b>Peso do tema</b>: quanto o resultado da empresa depende do assunto (Alto = o tema é o negócio; Baixo = uma linha pequena num grupo grande). Clique no cabeçalho de uma coluna numérica para ordenar.</p>
+  </div>
+  <div class="explain">
+    <h3>Termos de mercado usados nesta seção</h3>
+    <dl class="gloss">
+      <div><dt>Pure play</dt><dd>Empresa que faz <b>só</b> aquilo: o negócio inteiro é o tema (IonQ, Rigetti, D-Wave em quântica; SEALSQ e Arqit em PQC). O preço depende quase todo das notícias do tema, por isso sobe e cai muito mais. O oposto é um grupo diversificado (IBM, Google), onde quântica ou PQC é uma linha pequena: o tema ajuda, mas não define a ação.</dd></div>
+      <div><dt>Por que isso importa</dt><dd>Para "pegar o tema", o pure play dá mais exposição, mas costuma queimar caixa, emitir ações novas (diluindo quem já tem) e pode quebrar se a tecnologia dele perder. A grande dá menos exposição, mas sobrevive mesmo se o tema demorar. Por isso a coluna <b>Peso do tema</b>.</dd></div>
+      <div><dt>Picks and shovels</dt><dd>"Picaretas e pás": na corrida do ouro, quem vendia ferramenta lucrava sem precisar achar ouro. Aqui, quem fornece para todos os concorrentes (fábrica de chip, wafer, GPU).</dd></div>
+      <div><dt>Market cap (valor de mercado)</dt><dd>Preço da ação × número de ações: quanto a bolsa diz que a empresa inteira vale. Neste estudo vai de menos de US$ 1 bi (Arqit, Xanadu) a mais de US$ 5 trilhões (Apple).</dd></div>
+      <div><dt>IPO</dt><dd>Oferta inicial: a primeira vez que a empresa vende ações na bolsa (Quantinuum em jun/2026). Antes disso ela é "privada" e não dá para comprar na bolsa.</dd></div>
+      <div><dt>SPAC</dt><dd>Atalho para a bolsa: uma empresa "casca", já listada e só com dinheiro em caixa, se funde com a empresa real (Infleqtion, Xanadu). Antes da fusão a ação valia ~US$ 10 sem refletir o negócio, por isso a variação de 12 meses delas engana.</dd></div>
+      <div><dt>ETF</dt><dd>Fundo negociado em bolsa que compra uma cesta de ações de um tema. QTUM (quântica) e CIBR (cibersegurança) mostram o desempenho do grupo inteiro, servindo de régua.</dd></div>
+      <div><dt>Diluição</dt><dd>Quando a empresa emite ações novas para levantar dinheiro, cada ação antiga passa a valer uma fatia menor. É comum nas pure plays de quântica, que ainda não dão lucro.</dd></div>
+      <div><dt>"Entrar em realização"</dt><dd>Esperar uma queda depois de uma alta forte (quando investidores vendem para embolsar o lucro) para comprar mais barato, em vez de comprar no pico.</dd></div>
+      <div><dt>Valuation</dt><dd>Quanto a ação está cara ou barata em relação ao que a empresa lucra ou vai lucrar. Este estudo não faz essa conta: os picks são pela posição no tema, não pelo preço.</dd></div>
+    </dl>
+  </div>
+  <div class="note"><p><b>Leitura dos números (04/12/2026, 11:37, poucos minutos depois da abertura em Nova York):</b> <b>hoje</b> a quântica devolve um pouco da alta (IonQ −1,5%, Rigetti −2,9%, D-Wave −0,9%, Quantinuum −0,7%, ETF QTUM −2,2%), enquanto a cibersegurança segue subindo (Fortinet +7,2%, Akamai +6,4%, Palo Alto +2,1%, Cloudflare +1,4%, ETF CIBR +1,3%). Os chips caem forte (Nvidia −7,1%, Intel −6,7%, Lattice −5,1%, GlobalFoundries −4,9%, NXP −2,1%), junto com Oracle −7,4% e Nasdaq −1,2%: é movimento do setor de chips e IA, não do tema. <b>Na semana</b>, as pure plays de quântica sobem de +25% a +64%, mas ainda caem de 35% a 75% em 12 meses. A cibersegurança sobe <b>em cima</b> de um ano forte (Palo Alto +141% em 12m, CrowdStrike +113%, Fortinet +107%, Cloudflare +86%, CIBR +50%, contra +7% do S&amp;P 500). SEALSQ (+158% na semana) e Arqit (+80%) seguem como termômetro da euforia. A janela de uma semana já não inclui o pico de ontem, por isso esses números caíram em relação à versão anterior. SEALSQ marca 0,0% hoje porque ainda não negociou no pregão.</p></div>
+  <div class="head">
+    <h3>Top picks para capturar o tema</h3>
+    <p class="muted">Seis apostas, cada uma num pedaço diferente do tema. O núcleo fica no lado B (demanda com prazo regulatório) e na IBM (os dois lados); o lado A entra por quem fornece para todas as rotas e por um pure play pequeno. <span class="av">evitar</span> marca os papéis que subiram por euforia, sem receita que sustente. Opinião para estudo, sem tese completa nem análise de valuation.</p>
+  </div>
+  <div class="picks">
+<div class="pcard"><div class="ptop"><span class="pk">★ 1</span><span class="tk">IBM US</span><b>IBM</b></div><span class="prole">Núcleo · os dois lados</span><p class="pfaz"><b>O que faz:</b> Empresa americana de tecnologia para grandes empresas. Vende software (Red Hat, automação, IA watsonx), consultoria (IBM Consulting) e infraestrutura, com destaque para os mainframes, que rodam os sistemas centrais da maioria dos grandes bancos. Desde 2016 opera computadores quânticos que clientes usam pela nuvem.</p><p><b>Por que está aqui:</b> A única com as duas pernas: constrói o computador (Starling 2029; Anderon com o governo de sócio) e vende a migração para PQC (Quantum Safe + consultoria). Ganha se o quântico chegar e enquanto ele não chega. Não esticou: ainda negativa em 12 meses.</p><span class="pnums">Mkt cap US$ 263,5 bi · 1 sem +12,4% · 6m -7,6% · 12m -9,5%</span></div>
+<div class="pcard"><div class="ptop"><span class="pk">★ 2</span><span class="tk">HO FP</span><b>Thales</b></div><span class="prole">Lado B · troca forçada de hardware</span><p class="pfaz"><b>O que faz:</b> Grupo francês de defesa, aeroespacial e segurança digital. Faz radares, sistemas militares, aviônica e satélites. No lado digital, é um dos maiores fornecedores de HSM (os cofres de chaves que bancos usam para assinar transações), de chips SIM/eSIM e de documentos de identidade e passaportes (herança da Gemalto, comprada em 2019). O Estado francês é acionista relevante.</p><p><b>Por que está aqui:</b> HSM e gestão de chaves é onde PQC vira troca de equipamento certificado, não atualização grátis. Os clientes são governo, defesa e banco, os primeiros obrigados a migrar (CNSA 2.0, alerta da NSA de 02/12). Alta moderada até aqui.</p><span class="pnums">Mkt cap US$ 54,2 bi · 1 sem +10,1% · 6m +14,5% · 12m +17,2%</span></div>
+<div class="pcard"><div class="ptop"><span class="pk">★ 3</span><span class="tk">NXPI US</span><b>NXP Semiconductors</b></div><span class="prole">Lado B · chip embarcado</span><p class="pfaz"><b>O que faz:</b> Fabricante holandesa de semicondutores, listada na Nasdaq. A maior parte da receita vem do setor automotivo (processadores, microcontroladores e radar de carro); o resto vem de indústria/IoT, celulares e redes. Co-inventora do NFC, fabrica os chips seguros de pagamento por aproximação, de cartões, passaportes e chaves de carro.</p><p><b>Por que está aqui:</b> Chip de cartão, carro e indústria não se atualiza por software: tem de ser redesenhado, e o ciclo dura anos. Já tem produto com PQC (MCX A5). Caiu em 6 meses, então o tema ainda não está no preço.</p><span class="pnums">Mkt cap US$ 70,8 bi · 1 sem +10,9% · 6m -12,8% · 12m +24,2%</span></div>
+<div class="pcard"><div class="ptop"><span class="pk">★ 4</span><span class="tk">PANW US</span><b>Palo Alto Networks</b></div><span class="prole">Lado B · cripto-agilidade</span><p class="pfaz"><b>O que faz:</b> Maior empresa americana dedicada só a cibersegurança. Começou com firewall (o equipamento que filtra o tráfego que entra e sai da rede de uma empresa) e hoje vende plataformas em nuvem: acesso remoto seguro (Prisma), proteção de nuvem e central de monitoramento com IA (Cortex). Comprou a CyberArk, que controla acessos privilegiados e identidades de máquina e é dona da Venafi, especializada em gerenciar certificados digitais.</p><p><b>Por que está aqui:</b> Com CyberArk/Venafi, controla a gestão de certificados e identidade de máquina: o elo que mais ganha se os algoritmos tiverem de mudar de novo, que é a lição do achado da Anthropic. Ressalva: já subiu muito em 12 meses; melhor entrar em realização.</p><span class="pnums">Mkt cap US$ 387,3 bi · 1 sem +28,6% · 6m +69,0% · 12m +141,1%</span></div>
+<div class="pcard"><div class="ptop"><span class="pk">★ 5</span><span class="tk">GFS US</span><b>GlobalFoundries</b></div><span class="prole">Lado A · picks and shovels</span><p class="pfaz"><b>O que faz:</b> Fundição de chips: fabrica sob encomenda para quem projeta e não tem fábrica própria. Tem fábricas nos EUA (Nova York, Vermont), na Alemanha e em Singapura e foca em tecnologias maduras, não de ponta: chips de rádio para celular, automotivo, IoT e rede. Nasceu das fábricas da AMD e é controlada pelo fundo soberano de Abu Dhabi (Mubadala). Washington a trata como fornecedora estratégica.</p><p><b>Por que está aqui:</b> Fabrica para qualquer rota de qubit em silício e tem o governo de sócio (US$ 375 mi), então não depende de acertar o vencedor. O tema é pequeno no negócio: é uma opção barata, depois de cair à metade em 6 meses, não uma aposta pura.</p><span class="pnums">Mkt cap US$ 21,5 bi · 1 sem +3,7% · 6m -53,8% · 12m +4,1%</span></div>
+<div class="pcard"><div class="ptop"><span class="pk">★ 6</span><span class="tk">QNT US</span><b>Quantinuum</b></div><span class="prole">Lado A · satélite de risco</span><p class="pfaz"><b>O que faz:</b> Empresa de computação quântica criada em 2021 pela fusão da divisão quântica da Honeywell com a britânica Cambridge Quantum (software). Constrói computadores de íons aprisionados, entre os de menor taxa de erro do mercado, e vende software quântico e um gerador de números aleatórios quânticos usado em criptografia. A Honeywell é a controladora.</p><p><b>Por que está aqui:</b> Se for ter um pure play, este: líder em íon aprisionado, Honeywell por trás, governo de sócio e a mais capitalizada depois do IPO. Posição pequena: é binária e subiu forte nesta semana.</p><span class="pnums">Mkt cap US$ 17,1 bi · 1 sem +63,8% · 6m -7,7% · 12m —</span></div>
+  </div>
+  <div class="chips" role="group" aria-label="Filtrar por lado">
+    <button type="button" id="f-all" data-f="all" aria-pressed="true">Todos</button>
+    <button type="button" id="f-pk" data-f="pick" aria-pressed="false">★ Top picks</button>
+    <button type="button" id="f-a" data-f="A" aria-pressed="false">Lado A · quântico</button>
+    <button type="button" id="f-b" data-f="B" aria-pressed="false">Lado B · PQC</button>
+    <button type="button" id="f-ab" data-f="AB" aria-pressed="false">Os dois lados</button>
+  </div>
+  <span class="count" id="tk-count"></span>
+  <div class="tbl"><table id="tk-table" class="wide">
+    <thead><tr><th>Ticker</th><th>Empresa</th><th>Bolsa</th><th>Lado</th>
+      <th class="num sortable" data-col="4" tabindex="0">Mkt cap<br>US$ bi</th>
+      <th class="num sortable" data-col="5" tabindex="0">Hoje</th>
+      <th class="num sortable" data-col="6" tabindex="0">1 sem</th>
+      <th class="num sortable" data-col="7" tabindex="0">1m</th>
+      <th class="num sortable" data-col="8" tabindex="0">3m</th>
+      <th class="num sortable" data-col="9" tabindex="0">6m</th>
+      <th class="num sortable" data-col="10" tabindex="0">12m</th>
+      <th>Universo / papel no tema</th><th>Peso do tema</th></tr></thead>
+    <tbody>
+<tr data-side="AB" class="pick"><td class="tk"><span class="pk" title="Top pick #1: Núcleo · os dois lados">★ 1</span>IBM US</td><td>IBM</td><td>NYSE</td><td><span class="tag j">A + B</span></td><td class="num" data-v="263.4619">263,5</td><td class="num ret up" data-v="1.4891">+1,5%</td><td class="num ret up" data-v="12.3670">+12,4%</td><td class="num ret up" data-v="9.6099">+9,6%</td><td class="num ret up" data-v="18.6768">+18,7%</td><td class="num ret dn" data-v="-7.6250">-7,6%</td><td class="num ret dn" data-v="-9.4906">-9,5%</td><td class="papel">Constrói computador quântico supercondutor (Starling 2029), dona da Anderon (wafers, US$ 1 bi do governo) e vende migração PQC (Quantum Safe + consultoria)</td><td><span class="lvl md">Médio</span></td></tr>
+<tr data-side="AB"><td class="tk">GOOGL US</td><td>Alphabet (Google)</td><td>Nasdaq</td><td><span class="tag j">A + B</span></td><td class="num" data-v="3589.4454">3.589,4</td><td class="num ret up" data-v="0.7165">+0,7%</td><td class="num ret up" data-v="6.8519">+6,9%</td><td class="num ret up" data-v="1.6855">+1,7%</td><td class="num ret dn" data-v="-13.1951">-13,2%</td><td class="num ret dn" data-v="-21.0618">-21,1%</td><td class="num ret dn" data-v="-7.4995">-7,5%</td><td class="papel">Chip quântico Willow; Chrome e nuvem já com PQC; signatária da nota de 03/12</td><td><span class="lvl lo">Baixo</span></td></tr>
+<tr data-side="AB"><td class="tk">MSFT US</td><td>Microsoft</td><td>Nasdaq</td><td><span class="tag j">A + B</span></td><td class="num" data-v="3373.7202">3.373,7</td><td class="num ret dn" data-v="-2.7424">-2,7%</td><td class="num ret dn" data-v="-7.8219">-7,8%</td><td class="num ret dn" data-v="-18.2620">-18,3%</td><td class="num ret dn" data-v="-9.0855">-9,1%</td><td class="num ret up" data-v="6.1325">+6,1%</td><td class="num ret dn" data-v="-5.5195">-5,5%</td><td class="papel">Rota topológica de qubit; PQC no Windows e no Azure; signatária da nota de 03/12</td><td><span class="lvl lo">Baixo</span></td></tr>
+<tr data-side="A"><td class="tk">HON US</td><td>Honeywell</td><td>Nasdaq</td><td><span class="tag a">A</span></td><td class="num" data-v="75.0521">75,1</td><td class="num ret dn" data-v="-0.3497">-0,3%</td><td class="num ret up" data-v="3.5058">+3,5%</td><td class="num ret up" data-v="3.5103">+3,5%</td><td class="num ret up" data-v="12.8238">+12,8%</td><td class="num ret up" data-v="3.6613">+3,7%</td><td class="num ret up" data-v="17.3638">+17,4%</td><td class="papel">Acionista da Quantinuum (íon aprisionado)</td><td><span class="lvl lo">Baixo</span></td></tr>
+<tr data-side="A" class="pick"><td class="tk"><span class="pk" title="Top pick #6: Lado A · satélite de risco">★ 6</span>QNT US<sup title="6m ≈ desde o IPO de 04/06/2026">†</sup></td><td>Quantinuum</td><td>Nasdaq</td><td><span class="tag a">A</span></td><td class="num" data-v="17.0858">17,1</td><td class="num ret dn" data-v="-0.7302">-0,7%</td><td class="num ret up" data-v="63.8448">+63,8%</td><td class="num ret up" data-v="70.1985">+70,2%</td><td class="num ret up" data-v="12.2659">+12,3%</td><td class="num ret dn" data-v="-7.6847">-7,7%</td><td class="num ret" data-v="">—</td><td class="papel">Pure play de íon aprisionado; US$ 100 mi do Comércio; IPO em 04/06/2026</td><td><span class="lvl hi">Alto</span></td></tr>
+<tr data-side="A"><td class="tk">NVDA US</td><td>Nvidia</td><td>Nasdaq</td><td><span class="tag a">A</span></td><td class="num" data-v="3371.4695">3.371,5</td><td class="num ret dn" data-v="-7.0897">-7,1%</td><td class="num ret dn" data-v="-7.0403">-7,0%</td><td class="num ret dn" data-v="-30.0979">-30,1%</td><td class="num ret dn" data-v="-39.2711">-39,3%</td><td class="num ret dn" data-v="-36.0217">-36,0%</td><td class="num ret dn" data-v="-23.7131">-23,7%</td><td class="papel">Não constrói qubit: vende GPU e software que controlam e simulam máquinas quânticas; investidora em PsiQuantum e Quantinuum</td><td><span class="lvl lo">Baixo</span></td></tr>
+<tr data-side="A"><td class="tk">IONQ US</td><td>IonQ</td><td>NYSE</td><td><span class="tag a">A</span></td><td class="num" data-v="15.7889">15,8</td><td class="num ret dn" data-v="-1.5300">-1,5%</td><td class="num ret up" data-v="36.6039">+36,6%</td><td class="num ret up" data-v="15.4705">+15,5%</td><td class="num ret dn" data-v="-13.6893">-13,7%</td><td class="num ret dn" data-v="-48.0506">-48,1%</td><td class="num ret dn" data-v="-37.7100">-37,7%</td><td class="papel">Pure play de íon aprisionado; controla a ID Quantique (QKD, que não é PQC); fora da lista do Comércio de mai/2026</td><td><span class="lvl hi">Alto</span></td></tr>
+<tr data-side="A"><td class="tk">QBTS US</td><td>D-Wave Quantum</td><td>NYSE</td><td><span class="tag a">A</span></td><td class="num" data-v="3.9724">4,0</td><td class="num ret dn" data-v="-0.9398">-0,9%</td><td class="num ret up" data-v="39.0501">+39,1%</td><td class="num ret up" data-v="1.5414">+1,5%</td><td class="num ret dn" data-v="-36.4294">-36,4%</td><td class="num ret dn" data-v="-61.8669">-61,9%</td><td class="num ret dn" data-v="-63.3136">-63,3%</td><td class="papel">Pure play de annealing (otimização, não universal); no programa do Comércio</td><td><span class="lvl hi">Alto</span></td></tr>
+<tr data-side="A"><td class="tk">RGTI US</td><td>Rigetti Computing</td><td>Nasdaq</td><td><span class="tag a">A</span></td><td class="num" data-v="4.0029">4,0</td><td class="num ret dn" data-v="-2.9285">-2,9%</td><td class="num ret up" data-v="36.9015">+36,9%</td><td class="num ret up" data-v="4.1722">+4,2%</td><td class="num ret dn" data-v="-23.1730">-23,2%</td><td class="num ret dn" data-v="-51.6651">-51,7%</td><td class="num ret dn" data-v="-61.1520">-61,2%</td><td class="papel">Pure play supercondutor; US$ 100 mi do Comércio</td><td><span class="lvl hi">Alto</span></td></tr>
+<tr data-side="A" class="avoid"><td class="tk"><span class="av" title="Evitar: alta de euforia sem receita que sustente">evitar</span>QUBT US</td><td>Quantum Computing Inc.</td><td>Nasdaq</td><td><span class="tag a">A</span></td><td class="num" data-v="1.3695">1,4</td><td class="num ret dn" data-v="-2.8180">-2,8%</td><td class="num ret up" data-v="24.9482">+24,9%</td><td class="num ret dn" data-v="-6.1431">-6,1%</td><td class="num ret dn" data-v="-24.6567">-24,7%</td><td class="num ret dn" data-v="-46.0679">-46,1%</td><td class="num ret dn" data-v="-55.5596">-55,6%</td><td class="papel">Pure play fotônico, o menor e mais especulativo do grupo</td><td><span class="lvl hi">Alto</span></td></tr>
+<tr data-side="A"><td class="tk">INFQ US<sup title="Janelas longas incluem o período em que o papel era a casca do SPAC">*</sup></td><td>Infleqtion</td><td>EUA (via SPAC)</td><td><span class="tag a">A</span></td><td class="num" data-v="2.2579">2,3</td><td class="num ret dn" data-v="-1.1881">-1,2%</td><td class="num ret up" data-v="41.5603">+41,6%</td><td class="num ret up" data-v="16.5888">+16,6%</td><td class="num ret dn" data-v="-22.3346">-22,3%</td><td class="num ret dn" data-v="-41.1210">-41,1%</td><td class="num ret dn" data-v="-34.6859">-34,7%</td><td class="papel">Pure play de átomo neutro; US$ 100 mi do Comércio</td><td><span class="lvl hi">Alto</span></td></tr>
+<tr data-side="A"><td class="tk">XNDU US<sup title="Janelas longas incluem o período em que o papel era a casca do SPAC">*</sup></td><td>Xanadu Quantum Technologies</td><td>EUA (via SPAC)</td><td><span class="tag a">A</span></td><td class="num" data-v="0.9475">0,9</td><td class="num ret dn" data-v="-2.3367">-2,3%</td><td class="num ret up" data-v="39.5191">+39,5%</td><td class="num ret up" data-v="11.8283">+11,8%</td><td class="num ret dn" data-v="-69.8570">-69,9%</td><td class="num ret dn" data-v="-79.7379">-79,7%</td><td class="num ret dn" data-v="-74.5226">-74,5%</td><td class="papel">Pure play fotônico canadense</td><td><span class="lvl hi">Alto</span></td></tr>
+<tr data-side="A" class="pick"><td class="tk"><span class="pk" title="Top pick #5: Lado A · picks and shovels">★ 5</span>GFS US</td><td>GlobalFoundries</td><td>Nasdaq</td><td><span class="tag a">A</span></td><td class="num" data-v="21.4569">21,5</td><td class="num ret dn" data-v="-4.9003">-4,9%</td><td class="num ret up" data-v="3.6993">+3,7%</td><td class="num ret dn" data-v="-3.0615">-3,1%</td><td class="num ret dn" data-v="-13.5037">-13,5%</td><td class="num ret dn" data-v="-53.8312">-53,8%</td><td class="num ret up" data-v="4.0580">+4,1%</td><td class="papel">Fabricação de chip quântico (picks and shovels); US$ 375 mi do Comércio</td><td><span class="lvl lo">Baixo</span></td></tr>
+<tr data-side="A"><td class="tk">INTC US</td><td>Intel</td><td>Nasdaq</td><td><span class="tag a">A</span></td><td class="num" data-v="312.6315">312,6</td><td class="num ret dn" data-v="-6.7228">-6,7%</td><td class="num ret up" data-v="2.4749">+2,5%</td><td class="num ret up" data-v="0.9449">+0,9%</td><td class="num ret dn" data-v="-38.6006">-38,6%</td><td class="num ret dn" data-v="-47.3782">-47,4%</td><td class="num ret up" data-v="45.2360">+45,2%</td><td class="papel">Citada como precedente: governo tem ~10% desde 2025, o modelo copiado no quântico; pesquisa qubit de spin em silício</td><td><span class="lvl lo">Baixo</span></td></tr>
+<tr data-side="B" class="pick"><td class="tk"><span class="pk" title="Top pick #2: Lado B · troca forçada de hardware">★ 2</span>HO FP</td><td>Thales</td><td>Euronext Paris</td><td><span class="tag b">B</span></td><td class="num" data-v="54.2245">54,2</td><td class="num ret up" data-v="1.7781">+1,8%</td><td class="num ret up" data-v="10.0753">+10,1%</td><td class="num ret up" data-v="15.7363">+15,7%</td><td class="num ret up" data-v="12.7140">+12,7%</td><td class="num ret up" data-v="14.4783">+14,5%</td><td class="num ret up" data-v="17.1785">+17,2%</td><td class="papel">HSM e gestão de chaves; consultoria de migração; forte em governo e defesa</td><td><span class="lvl md">Médio</span></td></tr>
+<tr data-side="B" class="pick"><td class="tk"><span class="pk" title="Top pick #4: Lado B · cripto-agilidade">★ 4</span>PANW US</td><td>Palo Alto Networks</td><td>Nasdaq</td><td><span class="tag b">B</span></td><td class="num" data-v="387.3478">387,3</td><td class="num ret up" data-v="2.1411">+2,1%</td><td class="num ret up" data-v="28.6400">+28,6%</td><td class="num ret up" data-v="35.5591">+35,6%</td><td class="num ret up" data-v="41.5711">+41,6%</td><td class="num ret up" data-v="68.9526">+69,0%</td><td class="num ret up" data-v="141.1079">+141,1%</td><td class="papel">Firewall/rede com PQC e gestão de certificados (CyberArk → Venafi), o elo da cripto-agilidade</td><td><span class="lvl md">Médio</span></td></tr>
+<tr data-side="B"><td class="tk">NET US</td><td>Cloudflare</td><td>NYSE</td><td><span class="tag b">B</span></td><td class="num" data-v="135.8394">135,8</td><td class="num ret up" data-v="1.4384">+1,4%</td><td class="num ret up" data-v="27.7080">+27,7%</td><td class="num ret up" data-v="42.1804">+42,2%</td><td class="num ret up" data-v="35.8901">+35,9%</td><td class="num ret up" data-v="41.0902">+41,1%</td><td class="num ret up" data-v="85.6599">+85,7%</td><td class="papel">CDN e rede que já trafega com PQC; signatária da nota de 03/12</td><td><span class="lvl md">Médio</span></td></tr>
+<tr data-side="B"><td class="tk">AKAM US</td><td>Akamai</td><td>Nasdaq</td><td><span class="tag b">B</span></td><td class="num" data-v="15.5638">15,6</td><td class="num ret up" data-v="6.3782">+6,4%</td><td class="num ret up" data-v="19.0797">+19,1%</td><td class="num ret up" data-v="25.5790">+25,6%</td><td class="num ret up" data-v="2.5565">+2,6%</td><td class="num ret dn" data-v="-32.1235">-32,1%</td><td class="num ret up" data-v="24.6074">+24,6%</td><td class="papel">CDN e segurança de borda; migração de TLS dos clientes</td><td><span class="lvl lo">Baixo</span></td></tr>
+<tr data-side="B"><td class="tk">ZS US</td><td>Zscaler</td><td>Nasdaq</td><td><span class="tag b">B</span></td><td class="num" data-v="50.0100">50,0</td><td class="num ret up" data-v="0.6441">+0,6%</td><td class="num ret up" data-v="27.2287">+27,2%</td><td class="num ret up" data-v="35.7601">+35,8%</td><td class="num ret up" data-v="79.4464">+79,4%</td><td class="num ret up" data-v="125.2699">+125,3%</td><td class="num ret up" data-v="25.9872">+26,0%</td><td class="papel">Segurança de rede em nuvem (zero trust); PQC no túnel</td><td><span class="lvl lo">Baixo</span></td></tr>
+<tr data-side="B"><td class="tk">FTNT US</td><td>Fortinet</td><td>Nasdaq</td><td><span class="tag b">B</span></td><td class="num" data-v="129.6541">129,7</td><td class="num ret up" data-v="7.2243">+7,2%</td><td class="num ret up" data-v="26.5198">+26,5%</td><td class="num ret up" data-v="36.3860">+36,4%</td><td class="num ret up" data-v="12.9118">+12,9%</td><td class="num ret up" data-v="17.9059">+17,9%</td><td class="num ret up" data-v="107.1728">+107,2%</td><td class="papel">Appliances de firewall/VPN: a troca de equipamento antigo vira receita</td><td><span class="lvl md">Médio</span></td></tr>
+<tr data-side="B"><td class="tk">CSCO US</td><td>Cisco</td><td>Nasdaq</td><td><span class="tag b">B</span></td><td class="num" data-v="427.2037">427,2</td><td class="num ret dn" data-v="-0.6418">-0,6%</td><td class="num ret up" data-v="11.6653">+11,7%</td><td class="num ret up" data-v="4.5845">+4,6%</td><td class="num ret dn" data-v="-0.7692">-0,8%</td><td class="num ret dn" data-v="-16.6461">-16,6%</td><td class="num ret up" data-v="39.3518">+39,4%</td><td class="papel">Roteadores, switches e VPN: base instalada enorme a migrar</td><td><span class="lvl lo">Baixo</span></td></tr>
+<tr data-side="B"><td class="tk">CRWD US</td><td>CrowdStrike</td><td>Nasdaq</td><td><span class="tag b">B</span></td><td class="num" data-v="282.0846">282,1</td><td class="num ret up" data-v="0.7695">+0,8%</td><td class="num ret up" data-v="26.0175">+26,0%</td><td class="num ret up" data-v="13.5726">+13,6%</td><td class="num ret up" data-v="28.4420">+28,4%</td><td class="num ret up" data-v="52.2535">+52,3%</td><td class="num ret up" data-v="113.3692">+113,4%</td><td class="papel">Segurança de endpoint; ligação com PQC é indireta</td><td><span class="lvl lo">Baixo</span></td></tr>
+<tr data-side="B"><td class="tk">IFX GY</td><td>Infineon</td><td>Xetra</td><td><span class="tag b">B</span></td><td class="num" data-v="60.4250">60,4</td><td class="num ret dn" data-v="-3.3222">-3,3%</td><td class="num ret up" data-v="6.3923">+6,4%</td><td class="num ret dn" data-v="-7.9021">-7,9%</td><td class="num ret dn" data-v="-18.6247">-18,6%</td><td class="num ret dn" data-v="-45.5967">-45,6%</td><td class="num ret up" data-v="26.7671">+26,8%</td><td class="papel">Elementos seguros (cartão, passaporte, carro) que precisam ser redesenhados</td><td><span class="lvl md">Médio</span></td></tr>
+<tr data-side="B" class="pick"><td class="tk"><span class="pk" title="Top pick #3: Lado B · chip embarcado">★ 3</span>NXPI US</td><td>NXP Semiconductors</td><td>Nasdaq</td><td><span class="tag b">B</span></td><td class="num" data-v="70.7979">70,8</td><td class="num ret dn" data-v="-2.0692">-2,1%</td><td class="num ret up" data-v="10.9384">+10,9%</td><td class="num ret up" data-v="5.9903">+6,0%</td><td class="num ret up" data-v="23.2844">+23,3%</td><td class="num ret dn" data-v="-12.8282">-12,8%</td><td class="num ret up" data-v="24.1975">+24,2%</td><td class="papel">Microcontroladores e elementos seguros; MCX A5 com PQC (ago/2026)</td><td><span class="lvl md">Médio</span></td></tr>
+<tr data-side="B"><td class="tk">STM US</td><td>STMicroelectronics</td><td>NYSE (também Paris)</td><td><span class="tag b">B</span></td><td class="num" data-v="39.1304">39,1</td><td class="num ret dn" data-v="-4.1946">-4,2%</td><td class="num ret up" data-v="4.7062">+4,7%</td><td class="num ret dn" data-v="-5.8333">-5,8%</td><td class="num ret dn" data-v="-17.8025">-17,8%</td><td class="num ret dn" data-v="-45.2016">-45,2%</td><td class="num ret up" data-v="67.3422">+67,3%</td><td class="papel">Elementos seguros e microcontroladores para IoT e indústria</td><td><span class="lvl lo">Baixo</span></td></tr>
+<tr data-side="B"><td class="tk">LSCC US</td><td>Lattice Semiconductor</td><td>Nasdaq</td><td><span class="tag b">B</span></td><td class="num" data-v="19.4316">19,4</td><td class="num ret dn" data-v="-5.1018">-5,1%</td><td class="num ret up" data-v="31.8520">+31,9%</td><td class="num ret up" data-v="27.3893">+27,4%</td><td class="num ret up" data-v="17.8818">+17,9%</td><td class="num ret dn" data-v="-10.0678">-10,1%</td><td class="num ret up" data-v="80.1727">+80,2%</td><td class="papel">FPGAs com PQC (Mach-N2, set/2026), raiz de confiança de hardware</td><td><span class="lvl md">Médio</span></td></tr>
+<tr data-side="B"><td class="tk">RMBS US</td><td>Rambus</td><td>Nasdaq</td><td><span class="tag b">B</span></td><td class="num" data-v="8.5270">8,5</td><td class="num ret dn" data-v="-5.2932">-5,3%</td><td class="num ret up" data-v="8.4593">+8,5%</td><td class="num ret dn" data-v="-3.9566">-4,0%</td><td class="num ret dn" data-v="-6.8336">-6,8%</td><td class="num ret dn" data-v="-52.9849">-53,0%</td><td class="num ret dn" data-v="-19.4211">-19,4%</td><td class="papel">Licencia blocos de PQC (IP) para quem desenha chip</td><td><span class="lvl md">Médio</span></td></tr>
+<tr data-side="B"><td class="tk">ACN US</td><td>Accenture</td><td>NYSE</td><td><span class="tag b">B</span></td><td class="num" data-v="153.6626">153,7</td><td class="num ret up" data-v="4.1730">+4,2%</td><td class="num ret up" data-v="7.5587">+7,6%</td><td class="num ret dn" data-v="-1.5704">-1,6%</td><td class="num ret up" data-v="39.3102">+39,3%</td><td class="num ret up" data-v="45.4322">+45,4%</td><td class="num ret dn" data-v="-3.4232">-3,4%</td><td class="papel">Consultoria de inventário e migração</td><td><span class="lvl lo">Baixo</span></td></tr>
+<tr data-side="B"><td class="tk">CAP FP</td><td>Capgemini</td><td>Euronext Paris</td><td><span class="tag b">B</span></td><td class="num" data-v="21.4110">21,4</td><td class="num ret up" data-v="2.7732">+2,8%</td><td class="num ret up" data-v="3.4908">+3,5%</td><td class="num ret dn" data-v="-2.7027">-2,7%</td><td class="num ret up" data-v="18.4211">+18,4%</td><td class="num ret up" data-v="20.9213">+20,9%</td><td class="num ret dn" data-v="-11.7029">-11,7%</td><td class="papel">Consultoria de inventário e migração</td><td><span class="lvl lo">Baixo</span></td></tr>
+<tr data-side="B"><td class="tk">AMZN US</td><td>Amazon</td><td>Nasdaq</td><td><span class="tag b">B</span></td><td class="num" data-v="2798.4943">2.798,5</td><td class="num ret up" data-v="0.0097">+0,0%</td><td class="num ret up" data-v="1.8436">+1,8%</td><td class="num ret dn" data-v="-2.7159">-2,7%</td><td class="num ret up" data-v="0.1141">+0,1%</td><td class="num ret up" data-v="1.9760">+2,0%</td><td class="num ret up" data-v="12.9610">+13,0%</td><td class="papel">AWS com PQC (KMS, TLS); signatária da nota; receita direta pequena</td><td><span class="lvl lo">Baixo</span></td></tr>
+<tr data-side="B"><td class="tk">AAPL US</td><td>Apple</td><td>Nasdaq</td><td><span class="tag b">B</span></td><td class="num" data-v="5076.7451">5.076,7</td><td class="num ret up" data-v="0.7193">+0,7%</td><td class="num ret dn" data-v="-2.5646">-2,6%</td><td class="num ret dn" data-v="-0.0472">-0,0%</td><td class="num ret up" data-v="9.1805">+9,2%</td><td class="num ret up" data-v="12.2466">+12,2%</td><td class="num ret up" data-v="24.4549">+24,5%</td><td class="papel">iMessage PQ3; signatária da nota; defesa do próprio produto</td><td><span class="lvl lo">Baixo</span></td></tr>
+<tr data-side="B"><td class="tk">ORCL US</td><td>Oracle</td><td>NYSE</td><td><span class="tag b">B</span></td><td class="num" data-v="310.9262">310,9</td><td class="num ret dn" data-v="-7.3924">-7,4%</td><td class="num ret dn" data-v="-6.9083">-6,9%</td><td class="num ret dn" data-v="-19.3978">-19,4%</td><td class="num ret dn" data-v="-37.1904">-37,2%</td><td class="num ret dn" data-v="-57.8027">-57,8%</td><td class="num ret dn" data-v="-53.4694">-53,5%</td><td class="papel">Banco de dados e nuvem; signatária da nota</td><td><span class="lvl lo">Baixo</span></td></tr>
+<tr data-side="B" class="avoid"><td class="tk"><span class="av" title="Evitar: alta de euforia sem receita que sustente">evitar</span>LAES US</td><td>SEALSQ</td><td>Nasdaq</td><td><span class="tag b">B</span></td><td class="num" data-v="0.7887">0,8</td><td class="num ret " data-v="0.0000">0,0%</td><td class="num ret up" data-v="157.6642">+157,7%</td><td class="num ret up" data-v="146.8532">+146,9%</td><td class="num ret up" data-v="45.8678">+45,9%</td><td class="num ret dn" data-v="-3.2877">-3,3%</td><td class="num ret dn" data-v="-30.5118">-30,5%</td><td class="papel">Pure play pequeno de chip seguro com PQC; narrativa maior que a receita</td><td><span class="lvl hi">Alto</span></td></tr>
+<tr data-side="B" class="avoid"><td class="tk"><span class="av" title="Evitar: alta de euforia sem receita que sustente">evitar</span>ARQQ US</td><td>Arqit Quantum</td><td>Nasdaq</td><td><span class="tag b">B</span></td><td class="num" data-v="0.4319">0,4</td><td class="num ret dn" data-v="-4.7386">-4,7%</td><td class="num ret up" data-v="80.2804">+80,3%</td><td class="num ret up" data-v="78.9156">+78,9%</td><td class="num ret up" data-v="16.1235">+16,1%</td><td class="num ret up" data-v="74.5119">+74,5%</td><td class="num ret dn" data-v="-21.2203">-21,2%</td><td class="papel">Pure play pequeno de criptografia; muito especulativo</td><td><span class="lvl hi">Alto</span></td></tr>
+<tr data-side="ctx"><td class="tk">ANT US</td><td>Anthropic</td><td>EUA</td><td><span class="tag w">Contexto</span></td><td class="num" data-v="1656.9290">1.656,9</td><td class="num ret up" data-v="2.4124">+2,4%</td><td class="num ret up" data-v="34.9151">+34,9%</td><td class="num ret" data-v="">—</td><td class="num ret" data-v="">—</td><td class="num ret" data-v="">—</td><td class="num ret" data-v="">—</td><td class="papel">Autora do achado de 30/11 sobre a criptografia de reticulados; não é aposta no tema (listada há menos de 1 mês)</td><td><span class="lvl lo">Baixo</span></td></tr>
+<tr data-side="ref" class="ref"><td class="tk">SPX Index</td><td>S&P 500</td><td>Índice</td><td><span class="tag j">Referência</span></td><td class="num" data-v="">—</td><td class="num ret dn" data-v="-0.5955">-0,6%</td><td class="num ret up" data-v="0.8824">+0,9%</td><td class="num ret dn" data-v="-4.2497">-4,2%</td><td class="num ret dn" data-v="-4.6216">-4,6%</td><td class="num ret dn" data-v="-2.9328">-2,9%</td><td class="num ret up" data-v="7.3611">+7,4%</td><td class="papel muted">Comparação</td><td></td></tr>
+<tr data-side="ref" class="ref"><td class="tk">CCMP Index</td><td>Nasdaq Composite</td><td>Índice</td><td><span class="tag j">Referência</span></td><td class="num" data-v="">—</td><td class="num ret dn" data-v="-1.1607">-1,2%</td><td class="num ret up" data-v="1.4752">+1,5%</td><td class="num ret dn" data-v="-4.8609">-4,9%</td><td class="num ret dn" data-v="-7.6264">-7,6%</td><td class="num ret dn" data-v="-8.7417">-8,7%</td><td class="num ret up" data-v="4.1707">+4,2%</td><td class="papel muted">Comparação</td><td></td></tr>
+<tr data-side="ref" class="ref"><td class="tk">QTUM US</td><td>Defiance Quantum ETF</td><td>ETF de quântica</td><td><span class="tag j">Referência</span></td><td class="num" data-v="4.7192">4,7</td><td class="num ret dn" data-v="-2.1945">-2,2%</td><td class="num ret up" data-v="8.4116">+8,4%</td><td class="num ret dn" data-v="-0.1417">-0,1%</td><td class="num ret dn" data-v="-11.8500">-11,9%</td><td class="num ret dn" data-v="-21.6980">-21,7%</td><td class="num ret up" data-v="15.4086">+15,4%</td><td class="papel muted">Comparação</td><td></td></tr>
+<tr data-side="ref" class="ref"><td class="tk">CIBR US</td><td>First Trust Nasdaq Cybersecurity ETF</td><td>ETF de cibersegurança</td><td><span class="tag j">Referência</span></td><td class="num" data-v="20.5774">20,6</td><td class="num ret up" data-v="1.3455">+1,3%</td><td class="num ret up" data-v="14.8838">+14,9%</td><td class="num ret up" data-v="15.2732">+15,3%</td><td class="num ret up" data-v="18.6489">+18,6%</td><td class="num ret up" data-v="23.7376">+23,7%</td><td class="num ret up" data-v="50.2209">+50,2%</td><td class="papel muted">Comparação</td><td></td></tr>
+    </tbody>
+  </table></div>
+  <p class="src">Fonte: Bloomberg (<span class="tk">CUR_MKT_CAP</span> em USD; <span class="tk">CHG_PCT_1D / 5D / 1M / 3M / 6M / 1YR</span>), consulta de 04/12/2026 às 11:37 (horário de Brasília), poucos minutos depois da abertura em Nova York. "Hoje" é intradiário; Europa em pregão (Thales, Capgemini, Infineon com 15 min de atraso). Variação de <b>preço</b>, sem dividendos, na moeda local. Valor de mercado dos ETFs é o patrimônio do fundo. * Janelas longas incluem o período de casca do SPAC. † 6m ≈ desde o IPO.</p>
+  <div class="note"><p><b>Fora da tabela:</b> PsiQuantum, Atom Computing, Diraq, IQM, Pasqal, Entrust, Utimaco, Futurex, DigiCert, Sectigo, Keyfactor, SandboxAQ e QuSecure são privadas.</p></div>
+</section>
+
+<script>
+(function(){
+  var tbody=document.querySelector('#tk-table tbody');
+  var rows=[].slice.call(tbody.rows);
+  var btns=[].slice.call(document.querySelectorAll('.chips button'));
+  var out=document.getElementById('tk-count');
+  function apply(f){
+    var n=0;
+    rows.forEach(function(r){
+      var s=r.getAttribute('data-side');
+      var show=s==='ref'||f==='all'||(f==='pick'?r.classList.contains('pick'):(s===f||(f!=='AB'&&s==='AB')));
+      r.hidden=!show; if(show&&s!=='ref')n++;
+    });
+    btns.forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-f')===f?'true':'false')});
+    out.textContent=n+' empresas + 4 referências'+(f==='A'||f==='B'?' (inclui as que estão nos dois lados)':'');
+  }
+  btns.forEach(function(b){b.addEventListener('click',function(){apply(b.getAttribute('data-f'))})});
+  var state={col:null,dir:-1};
+  function sortBy(col){
+    state.dir=state.col===col?-state.dir:-1; state.col=col;
+    var body=rows.filter(function(r){return !r.classList.contains('ref')});
+    var refs=rows.filter(function(r){return r.classList.contains('ref')});
+    body.sort(function(a,b){
+      var x=a.cells[col].getAttribute('data-v'), y=b.cells[col].getAttribute('data-v');
+      if(x==='')return 1; if(y==='')return -1;
+      return state.dir*(parseFloat(x)-parseFloat(y));
+    });
+    body.concat(refs).forEach(function(r){tbody.appendChild(r)});
+    document.querySelectorAll('#tk-table th.sortable').forEach(function(th){
+      th.setAttribute('aria-sort', +th.getAttribute('data-col')===col?(state.dir<0?'descending':'ascending'):'none');
+    });
+  }
+  document.querySelectorAll('#tk-table th.sortable').forEach(function(th){
+    var go=function(){sortBy(+th.getAttribute('data-col'))};
+    th.addEventListener('click',go);
+    th.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();go()}});
+  });
+  apply('all');
+})();
+</script>
+
+<section class="src">
+  <span class="eyebrow">Fontes (newsflow JGP)</span>
+  <ol>
+    <li><a href="https://www.wsj.com/business/entrepreneurship/trump-administration-in-talks-to-take-equity-stakes-in-quantum-computing-firms-60ee5143" target="_blank" rel="noopener">Trump Administration in Talks to Take Equity Stakes in Quantum-Computing Firms</a> — WSJ, 23/10/2025</li>
+    <li><a href="https://www.bloomberg.com/news/articles/2025-10-23/us-weighs-quantum-computing-boost-in-effort-to-counter-china" target="_blank" rel="noopener">US Weighs Quantum Computing Boost in Effort to Counter China</a> — Bloomberg, 23/10/2025</li>
+    <li><a href="https://www.reuters.com/business/psiquantum-valued-7-billion-latest-funding-round-teams-up-with-nvidia-2025-09-10/" target="_blank" rel="noopener">PsiQuantum valued at $7 billion in latest funding round</a> — Reuters, 10/09/2025</li>
+    <li><a href="https://www.ft.com/content/92baf913-8987-4c65-82da-311e80f773b0" target="_blank" rel="noopener">US quantum investment includes groups tied to Trump administration</a> — FT, 21/05/2026</li>
+    <li><a href="https://www.bloomberg.com/news/articles/2026-06-04/honeywell-backed-quantinuum-raises-1-68-billion-in-upsized-ipo" target="_blank" rel="noopener">Honeywell-Backed Quantinuum Raises $1.68 Billion in Upsized IPO</a> — Bloomberg, 04/06/2026</li>
+    <li><a href="https://www.wsj.com/tech/ibm-getting-ready-to-scale-quantum-computing-b2418cd5" target="_blank" rel="noopener">IBM Getting Ready to Scale Quantum Computing</a> — WSJ, 23/06/2026</li>
+    <li><a href="https://money.udn.com/money/story/5607/9773649" target="_blank" rel="noopener">Who will take over after Nvidia? Technology giants are rushing into quantum computing</a> — UDN Money, 23/09/2026 (tradução automática do chinês)</li>
+    <li><a href="https://money.udn.com/money/story/5612/9710947" target="_blank" rel="noopener">NXP launches MCX A5 MCU integrating Ethernet and post-quantum security</a> — UDN Money, 24/08/2026 (tradução automática do chinês)</li>
+    <li><a href="https://www.thelec.net/news/articleView.html?idxno=14007" target="_blank" rel="noopener">Lattice Launches Mach-N2 FPGA With Post-Quantum Security</a> — The Elec, 17/09/2026</li>
+    <li><a href="https://www.wsj.com/tech/cybersecurity/anthropics-ai-finds-crack-in-quantum-proof-encryption-standards-2089f97e" target="_blank" rel="noopener">Anthropic's AI Finds Crack in Quantum-Proof Encryption Standards</a> — WSJ, 30/11/2026</li>
+    <li><a href="https://www.bloomberg.com/news/articles/2026-11-30/anthropic-says-cryptography-findings-don-t-threaten-systems" target="_blank" rel="noopener">Anthropic Finds Cryptography Flaws, Says No Immediate Threat</a> — Bloomberg, 30/11/2026</li>
+    <li><a href="https://www.technologyreview.com/2026/12/01/1150237/anthropics-bombshell-cryptography-breakthrough-is-kind-of-fine-actually/" target="_blank" rel="noopener">Anthropic's bombshell cryptography breakthrough is kind of fine, actually</a> — MIT Tech Review, 01/12/2026</li>
+    <li><a href="https://www.theinformation.com/briefings/nsa-advises-immediate-switch-post-quantum-cryptography-ai-findings" target="_blank" rel="noopener">NSA Advises Immediate Switch to Post-Quantum Cryptography After AI Findings</a> — The Information, 02/12/2026</li>
+    <li><a href="https://www.bloomberg.com/news/articles/2026-12-03/anthropic-apple-join-call-for-encryption-overhaul-on-ai-threat" target="_blank" rel="noopener">Anthropic, Apple Join Call for Encryption Overhaul on AI Threat</a> — Bloomberg, 03/12/2026</li>
+    <li><a href="https://www.cnbc.com/2026/12/03/tech-microsoft-anthropic-quantum-crypto-nsa-warning.html" target="_blank" rel="noopener">'Do not ignore this': Tech giants urge post-quantum encryption after NSA cybersecurity warning</a> — CNBC, 03/12/2026</li>
+  </ol>
+</section>
+
+<footer>Os números de aportes, datas e reações de mercado vêm das notícias acima. A classificação das empresas por elo e rota e os prazos regulatórios (NIST, UE, Reino Unido) vêm de conhecimento público até meados de 2026 e devem ser conferidos antes de qualquer uso em tese.</footer>
+
+
+<script>
+(function(){
+  /* rótulo de cada célula = cabeçalho da coluna (usado no layout de cartões do celular) */
+  document.querySelectorAll('.tbl table').forEach(function(t){
+    var hs=[].map.call(t.querySelectorAll('thead th'),function(th){return th.innerHTML.replace(/<br\s*\/?>/gi,' ').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim()});
+    [].forEach.call(t.tBodies[0].rows,function(r){
+      if(r.classList.contains('grp'))return;
+      [].forEach.call(r.cells,function(c,k){
+        c.setAttribute('data-label',hs[k]||'');
+        if(!c.classList.contains('num')&&(c.textContent.length>40||(k===r.cells.length-1&&!t.classList.contains('wide'))))c.classList.add('long');
+      });
+    });
+  });
+  /* ordenar no celular (o cabeçalho fica escondido) */
+  var tk=document.getElementById('tk-table'); if(!tk)return;
+  var box=document.createElement('label'); box.className='m-sort'; box.textContent='Ordenar por ';
+  var sel=document.createElement('select'); sel.innerHTML='<option value="">ordem original</option>';
+  tk.querySelectorAll('th.sortable').forEach(function(th){
+    var o=document.createElement('option'); o.value=th.getAttribute('data-col');
+    o.textContent=th.textContent.replace(/\s+/g,' ').trim()+' (maior primeiro)'; sel.appendChild(o);
+  });
+  sel.addEventListener('change',function(){
+    if(!sel.value){location.reload();return}
+    var th=tk.querySelector('th[data-col="'+sel.value+'"]');
+    th.click(); if(th.getAttribute('aria-sort')!=='descending')th.click();
+  });
+  box.appendChild(sel);
+  var cnt=document.getElementById('tk-count'); cnt.parentNode.insertBefore(box,cnt.nextSibling);
+})();
+</script>
+</div>
