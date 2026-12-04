@@ -223,6 +223,7 @@ const HEDGE_TAB_ID        = 'controle';      // Hedge Cambial → Controle    (p
 const BOLETAS_TAB_ID      = 'boletas';       // Boletas do Dia      (pos-boletas.js)
 const MARGEM_TAB_ID       = 'margem';        // Impar / Vista       (pos-margem.js)
 const CALC_TAB_ID         = 'calc';          // Calculadora PL      (pos-calc.js)
+const CONSOL_TAB_ID       = 'consol';        // Consolidado (grupo de traders/fundos, só qtd) (pos-consol.js)
 
 /* ── Check Enquadramento (aba id 'dolar': dólar prev + derivativos RF) ────── */
 const DOLAR_TAB_ID        = 'dolar';

@@ -33,6 +33,9 @@ function activateTab(key) {
     case CALC_TAB_ID:
       if (typeof showCalcTab === 'function') showCalcTab();            // Calculadora PL (pos-calc.js)
       break;
+    case CONSOL_TAB_ID:
+      if (typeof showConsolTab === 'function') showConsolTab();        // Consolidado (pos-consol.js)
+      break;
     default:            showTraderTab(key);   break;   // emota/ecotrim/portfoliorf/other
   }
   // Chip do USD/BRL: só nas abas que saem do /reference (trader + Análise de Opções).
@@ -190,10 +193,13 @@ function renderUsdbrlChip(data) {
   const locked = data.usdbrl_mode === 'locked';
   el.style.display = '';
   el.className = 'filter-chip ' + (locked ? 'on' : 'off');
+  // Data SEM o ano no chip (04/12/2026): ele mora na linha dos botões e, com o ano, quebrava
+  // a linha em ~1500px. A data completa vai no hover (1ª linha do title).
+  const _dCurta = String(fmtDate(data.usdbrl_jrs_date) || '').replace(/\/\d{4}$/, '');
   el.textContent = locked
-    ? `🔒 USD/BRL ${n(data.usdbrl_used)} (JRS ${fmtDate(data.usdbrl_jrs_date)})`
+    ? `🔒 USD/BRL ${n(data.usdbrl_used)} (JRS ${_dCurta})`
     : `⚡ USD/BRL ${n(data.usdbrl_used)} (live)`;
-  el.title = (locked
+  el.title = (locked ? `Dólar do JRS de ${fmtDate(data.usdbrl_jrs_date)}.\n` : '') + (locked
     ? 'A CONVERSÃO das exposições está travada no dólar interno do JRS de D-1'
       + (data.usdbrl_bbg != null ? ` (spot da BBG agora: ${n(data.usdbrl_bbg)}).` : '.')
       + '\nClique para converter pelo USDBRL ao vivo.'
@@ -269,6 +275,13 @@ function reloadActiveTab(opts = {}) {
   }
   if (activeTraderTab === BOLETAS_TAB_ID) {
     if (typeof loadBoletas === 'function') loadBoletas();
+    return;
+  }
+  if (activeTraderTab === CONSOL_TAB_ID) {
+    // Consolidado: só Oracle (quantidades), refaz o grupo escolhido. Ver pos-consol.js.
+    if (typeof reloadConsolTab === 'function') reloadConsolTab();
+    const _st = document.getElementById('refStatus');
+    if (_st) _st.textContent = '';
     return;
   }
   if (activeTraderTab === CALC_TAB_ID) {

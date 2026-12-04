@@ -17,3 +17,5 @@ if (typeof initHedgeView === 'function') {
 }
 showTraderTab('emota');
 prefetchPriorityTabs();   // ECotrim em PARALELO com a EMota (pos-tabs.js), não atrás dela
+// Consolidado: pré-carrega o último grupo escolhido (Oracle puro, sem BBG) — pos-consol.js.
+if (typeof prefetchConsol === 'function') prefetchConsol();
