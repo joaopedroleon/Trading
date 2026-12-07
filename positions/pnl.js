@@ -362,6 +362,23 @@ function pnlFor(r) {
     return { estoque: est, compra: r.compra_usd, venda: r.venda_usd, total: tot,
              bps: tot / nav * 10_000 };
   }
+  // FUTURO DE DI: AJUSTE DA B3 (PU cheio com o fator do CDI), não DV01 × Δtaxa (07/12/2026).
+  // Mesma conta do backend (`positions.pricing.pnl.compute_breakdown_di`); `di_ajuste` traz du,
+  // du_ref, fc e o dólar da conversão. Quantidade na convenção da casa: + = TOMADO (vendido em PU).
+  const _aj = r.di_ajuste;
+  if (_aj && nav != null && _aj.du > 0 && _aj.brl) {
+    const t1 = effectivePrice(r);
+    if (t1 != null) {
+      const pu = (t, du) => 100000 / Math.pow(1 + t / 100, du / 252);
+      const P1 = pu(t1, _aj.du);
+      const oq = r.opening_qty ?? 0, bq = r.buy_qty ?? 0, sq = r.sell_qty ?? 0;
+      const est  = (r.price != null && _aj.du_ref && _aj.fc) ? -oq * (P1 - pu(r.price, _aj.du_ref) * _aj.fc) / _aj.brl : 0;
+      const comp = r.avg_buy_price  != null ? -bq * (P1 - pu(r.avg_buy_price,  _aj.du)) / _aj.brl : 0;
+      const vend = r.avg_sell_price != null ?  sq * (P1 - pu(r.avg_sell_price, _aj.du)) / _aj.brl : 0;
+      const tot = est + comp + vend;
+      return { estoque: est, compra: comp, venda: vend, total: tot, bps: tot / nav * 10_000 };
+    }
+  }
   const p1 = effectivePrice(r);
   if (cf == null || nav == null || p1 == null) {
     return { estoque: r.estoque_usd, compra: r.compra_usd, venda: r.venda_usd,
