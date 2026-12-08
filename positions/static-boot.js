@@ -29,6 +29,15 @@
     try { if (typeof window[fn] === 'function') window[fn] = _noop; } catch (_) {}
   }
 
+  // 1b) Só a POSIÇÃO na aba do PortfolioRF (07/12/2026, JLeon: "não precisa das regras, só quero ver a
+  //     posição"). Saem o painel de regras dos fundos, a faixa "o MM tem e o RF não" e os cards de
+  //     exposição por moeda do sleeve — conferência de mesa, não posição. Ficam a tabela, o break por
+  //     fundo e as faixas de ERRO (dólar no fundo errado, fora do mandato), que dizem respeito às linhas.
+  //     Desenho vazio em vez de CSS: o `pos-tabs.js` só concatena o que estas funções devolvem.
+  for (const fn of ['renderRfRegrasPanel', 'renderRfFaltantes', 'renderRfCcyCheck']) {
+    try { if (typeof window[fn] === 'function') window[fn] = function () { return ''; }; } catch (_) {}
+  }
+
   /* ── Excluir/restaurar linhas (ciente do trader) ──────────────────────────
      positions.js prende hideRow/rerenderTables/renderRestoreBtn à global única
      activeTraderTab. Como o snapshot empilha os 3 traders de uma vez, essa global
@@ -256,7 +265,7 @@
   }
 
   /* ── Aba PnL gerencial (data_pnl.js / __ENC_PNL__) ────────────────────────────
-     Reusa renderPnlSummary de pnl.js: por trader seta os globais pnlData/activePnlTabId
+     Reusa renderPnlSummaryBlock de pnl.js: por trader seta os globais pnlData/activePnlTabId
      (mesmo acoplamento sequencial das Posições) e injeta o HTML do resumo. */
   async function _unlockPnl(pass) {
     const meta = window.__ENC_PNL__.meta || {};
@@ -271,14 +280,17 @@
       try { payload = await decryptBlob(pass, blob); }         // lança se senha errada
       catch (e) { if (id === TRADERS[0][0]) throw e; console.error('decrypt PnL falhou p/', id, e); continue; }
       try {
-        pnlData = payload;                 // globais lidos por renderPnlSummary/pnlFor
+        pnlData = payload;                 // globais lidos por renderPnlSummaryBlock/pnlFor
         activePnlTabId = id;               // _pnlTabFilterRows lê esta global p/ achar os filtros da aba
         // MESMOS filtros da tela (por aba: no_hedge_cambial/no_fx_tiny; PortfolioRF: no_cash),
         // aplicados via a MESMA função do app → o snapshot fica idêntico à tela.
         const rows = payload.rows || [];
         const filtered = (typeof _pnlTabFilterRows === 'function' ? _pnlTabFilterRows(rows) : rows)
           .filter(r => (typeof _isPnlGroup === 'function' ? _isPnlGroup(r.group) : true));
-        container.innerHTML = renderPnlSummary(filtered);
+        // PortfolioRF: uma tabela por fundo (o payload traz `pnl_fund_tables`/`fund_rows`); demais:
+        // o resumo consolidado. Mesma escolha da seção 2 da tela (`renderPnlSummaryBlock`).
+        container.innerHTML = (typeof renderPnlSummaryBlock === 'function')
+          ? renderPnlSummaryBlock(filtered) : renderPnlSummary(filtered);
         if (!refStamp && payload.ref_date) refStamp = payload.ref_date;
       } catch (err) {
         console.error('render PnL falhou p/', id, err);
