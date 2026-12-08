@@ -260,26 +260,41 @@ function restorePnlRows() {
   _syncPnlRestoreBtn();
 }
 
-/* ── Copiar resumo como imagem (sem colunas de preço) ────────────────────── */
-function copySummaryTable(btn) {
-  const src = btn.closest('.card')?.querySelector('.section-copy-target') ?? btn.closest('.card');
+/* ── Copiar resumo como imagem ───────────────────────────────────────────── */
+// Cópia fora da tela do bloco a imprimir. O "⎘ Copiar" tira as 2 últimas colunas (Preço Médio +
+// Price Live) de cada tabela; o "⎘ Copy w/ Prices" mantém. Serve a uma tabela só
+// (`.section-copy-target`) ou ao bloco por fundo inteiro (`.pnl-fund-split`, usado no envio).
+function _pnlImageClone(src, withPrices) {
   const clone = src.cloneNode(true);
-  // remove as últimas 2 colunas (Preço Médio + Price Live) de cada linha
-  for (const row of clone.querySelectorAll('.pnl-summary-table tr')) {
-    while (row.children.length > 6) row.removeChild(row.lastElementChild);
+  if (!withPrices) {
+    for (const row of clone.querySelectorAll('.pnl-summary-table tr')) {
+      while (row.children.length > 6) row.removeChild(row.lastElementChild);
+    }
   }
   clone.style.cssText = 'position:fixed;top:-9999px;left:-9999px;background:var(--bg-card)';
   document.body.appendChild(clone);
+  return clone;
+}
+
+function copySummaryTable(btn) {
+  const src = btn.closest('.card')?.querySelector('.section-copy-target') ?? btn.closest('.card');
+  const clone = _pnlImageClone(src, false);
   copyElementAsImage(clone, btn).finally(() => document.body.removeChild(clone));
 }
 
 /* ── Copiar resumo COM as colunas de preço (Preço Médio + Price Live) ─────── */
 function copySummaryTableWithPrices(btn) {
   const src = btn.closest('.card')?.querySelector('.section-copy-target') ?? btn.closest('.card');
-  const clone = src.cloneNode(true);   // sem remover colunas — mantém Preço Médio + Price Live
-  clone.style.cssText = 'position:fixed;top:-9999px;left:-9999px;background:var(--bg-card)';
-  document.body.appendChild(clone);
+  const clone = _pnlImageClone(src, true);
   copyElementAsImage(clone, btn).finally(() => document.body.removeChild(clone));
+}
+
+// A imagem do "⎘ Copiar" (sem preços) em data URL — a porta do envio do PnL por WhatsApp
+// (conexoes/envios/envio_pnl.py), para a foto sair igual à cópia do botão.
+async function pnlImageDataUrl(src, withPrices = false) {
+  const clone = _pnlImageClone(src, withPrices);
+  try { return await copyImageDataUrl(clone); }
+  finally { document.body.removeChild(clone); }
 }
 
 /* ── Cor condicional por fonte do price_live ─────────────────────────────── */
