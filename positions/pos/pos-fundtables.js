@@ -62,8 +62,9 @@ function allocClass(delta) {
    ou seja, só o próprio defeito. **Zero casos de duas datas reais.**
    ⚠️ Pelo mesmo motivo o `maturity` continua na chave de FX: ali o mesmo par vive em vários
    vencimentos ao mesmo tempo (o USD/COP do LAguiar tem 5), e sem ele viravam uma linha só.
-   ⛔ Swap consolidado não passa por aqui — tem caminho próprio (`swapGroups`), que já casa
-   por base+área+estratégia com janela de 30 dias na data representativa.
+   ⛔ Swap consolidado não passa por aqui — tem caminho próprio (`swapGroups`), que casa
+   por base+área+subárea+estratégia e, havendo mais de um vértice, pelo RÓTULO igual
+   (o `_consolidate_swaps` agrupa pelo vértice exibido desde 09/12/2026).
    É a mesma lição do §"JRS e JDS descrevem o mesmo instrumento com palavras diferentes": a
    identidade é a **referência** (+ trader/área/sub-área/estratégia); nome, tipo, moeda e
    vencimento são descrição, preenchida por quem tiver. */
@@ -80,7 +81,7 @@ function makeMirrorLookup(mirrorRows) {
   for (const r of (mirrorRows ?? [])) {
     if (r.swap_detail != null) {
       const gk = `${r.instrument_reference}||${r.area}||${r.subarea}||${r.strategy}`;
-      (swapGroups[gk] ??= []).push({ date: r.maturity ? new Date(r.maturity) : null, row: r });
+      (swapGroups[gk] ??= []).push({ row: r });
     } else {
       /* ☠️ **Guarda TODAS as linhas da chave, não só a última** (04/11/2026). Era
          `byKey[k] = r`, na premissa de que o espelho tem no máximo uma linha por
@@ -99,12 +100,10 @@ function makeMirrorLookup(mirrorRows) {
       const candidates = swapGroups[gk];
       if (!candidates?.length) return null;
       if (candidates.length === 1) return candidates[0].row;
-      const mmDate = mm.maturity ? new Date(mm.maturity) : null;
-      if (!mmDate) return candidates[0].row;
-      return candidates.find(c =>
-        (c.row.maturity && c.row.maturity === mm.maturity) ||
-        (c.date && mmDate && Math.abs(c.date - mmDate) / 86400000 <= 30)
-      )?.row ?? candidates[0]?.row ?? null;
+      // Vários vértices: só o rótulo igual casa (o backend dá o MESMO rótulo ao mesmo
+      // vértice nos dois livros). Sem rótulo igual NÃO casa — cair no 1º candidato ligava
+      // a linha a outro vértice (o Check Prev pintava 30% e −54,8% no mesmo 12M, 09/12/2026).
+      return candidates.find(c => c.row.maturity && c.row.maturity === mm.maturity)?.row ?? null;
     }
     return byKey[_mirrorKey(mm)] ?? null;
   };
@@ -386,10 +385,10 @@ function renderAllocTable(allRows, trader, filterFn = applyFilters) {
   const showBoleta = !HIDE_CHECK_BOLETA_TRADERS.has(trader);
   const NCOL     = 5 + (showRf ? 1 : 0) + (showBoleta ? 1 : 0);
 
-  // Non-SWAPs: chave exata. SWAPs consolidados: agrupa por base+área+estratégia e
-  // usa a mesma janela de 30 dias do _consolidate_swaps para correlacionar clusters —
-  // o cluster espelhado pode ter menos legs, deslocando a data representativa, mas
-  // enquanto a diferença for ≤30 dias é considerado o mesmo grupo.
+  // Non-SWAPs: chave exata. SWAPs consolidados: agrupa por base+área+subárea+estratégia
+  // e, com mais de um vértice, casa pelo rótulo igual — o _consolidate_swaps agrupa pelo
+  // vértice exibido, função só do vencimento, então o mesmo vértice tem o mesmo rótulo no
+  // MM e no espelho mesmo com menos pernas.
   // ⚠️ Virou FÁBRICA (out/2026) porque o mesmo casamento serve agora a dois espelhos do
   // livro de MM: o MM Prev (30%) e o sleeve de RF (4%). Duas cópias da regra de SWAP
   // divergiriam na primeira correção.

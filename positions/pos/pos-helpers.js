@@ -1263,6 +1263,9 @@ let _bbgSource = null;        // 'live' | 'cache' | null (desconhecido)
 let _bbgCacheTime = null;
 
 function noteBbgSource(data) {
+  // "oracle" = atualização automática (sem BBG): não diz nada sobre o Terminal — mantém o estado
+  // da última carga com preços (senão esconderia o banner vermelho de Terminal fora).
+  if (data && data.bbg_source === 'oracle') { updateBbgBanner(); return; }
   if (data && data.bbg_source) { _bbgSource = data.bbg_source; _bbgCacheTime = data.bbg_cache_time || null; }
   updateBbgBanner();
 }

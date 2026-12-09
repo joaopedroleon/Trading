@@ -154,17 +154,25 @@ function _sanitizeColorFns(root) {
 }
 
 // O motor da imagem do "⎘ Copiar": html2canvas (que respeita `data-html2canvas-ignore`) + margem.
+// Cópias em andamento — a atualização automática (pos-auto.js) espera: redesenhar a tabela no
+// meio do html2canvas sairia com a foto pela metade.
+let _posCopiando = 0;
 async function _elementImageCanvas(el) {
-  await _ensureHtml2Canvas();
-  const canvas = await html2canvas(el, {
-    scale: _IMG_SCALE,
-    useCORS: true,
-    logging: false,
-    backgroundColor: null,
-    // Ver o ☠️ acima. O 2º argumento é o CLONE do elemento alvo.
-    onclone: (_doc, clone) => { try { _sanitizeColorFns(clone); } catch {} },
-  });
-  return _padCanvas(canvas, _imgBgColor(el), _IMG_PAD_CSS * _IMG_SCALE);
+  _posCopiando++;
+  try {
+    await _ensureHtml2Canvas();
+    const canvas = await html2canvas(el, {
+      scale: _IMG_SCALE,
+      useCORS: true,
+      logging: false,
+      backgroundColor: null,
+      // Ver o ☠️ acima. O 2º argumento é o CLONE do elemento alvo.
+      onclone: (_doc, clone) => { try { _sanitizeColorFns(clone); } catch {} },
+    });
+    return _padCanvas(canvas, _imgBgColor(el), _IMG_PAD_CSS * _IMG_SCALE);
+  } finally {
+    _posCopiando--;
+  }
 }
 
 /* A MESMA imagem do "⎘ Copiar", devolvida como data URL (PNG) em vez de ir para o clipboard.

@@ -52,6 +52,7 @@ function activateTab(key) {
   // em branco na 1ª vez que se abre a aba — e enche sozinho no primeiro resize, que é o
   // tipo de bug que se lê como "às vezes não aparece".
   if (window.JGPSecNav) window.JGPSecNav.refresh();
+  if (typeof renderPrecosSelo === 'function') renderPrecosSelo();   // selo de preços: só nas abas de trader
 }
 
 // Listener delegado único. #tabbar existe (scripts no fim do <body>); ausente no snapshot.
@@ -107,6 +108,7 @@ function showTraderTab(tabId) {
   if (typeof _syncPnlRestoreBtn === 'function') _syncPnlRestoreBtn();
   if (typeof simSync === 'function') simSync();   // grupos/contador da ferramenta de simulação
   updateBbgBanner();
+  if (typeof renderPrecosSelo === 'function') renderPrecosSelo();
 }
 
 /* Invalida o cache de TODAS as abas — SEM disparar request nenhum. Cada aba busca de novo
@@ -343,8 +345,11 @@ function changeTabTrader(tabId, trader) {
 // opts.fresh: ignora o cache de preços Bloomberg no backend ("Atualizar tudo" e o ⟳ de seção).
 // opts.prefetch: puxar as OUTRAS abas de trader em background depois desta (padrão true).
 //   false = 1 request em vez de 4 — é o que o ⟳ de seção usa (PosBusy.refresh).
+// opts.soOracle: atualização AUTOMÁTICA (pos-auto.js) — refaz só o Oracle, o backend serve o
+//   mercado do último bom (`so_oracle=true`, nenhuma chamada à BBG). Silenciosa: sem véu, sem
+//   status, e PRESERVA o estado da tela (linhas ocultas da posição e do PnL, settle buscado).
 async function loadPositionsForTab(tabId, opts = {}) {
-  const { background = false, fresh = false, prefetch = true } = opts;
+  const { background = false, fresh = false, prefetch = true, soOracle = false } = opts;
   // Prefetch não duplica carga já em voo: o boot dispara EMota e ECotrim em paralelo
   // (prefetchPriorityTabs) e o prefetchOtherTabs vem logo atrás — sem isto a ECotrim
   // seria pedida duas vezes. A carga de PRIMEIRO PLANO nunca é barrada: ela é ação do
@@ -362,7 +367,7 @@ async function loadPositionsForTab(tabId, opts = {}) {
   // Aviso de "atualizando" nas DUAS seções da aba (Posição e PnL saem deste mesmo
   // request). Vale também no prefetch (`background`): trocar para uma aba que está
   // sendo puxada mostrava painel vazio, sem explicação. Ver pos-busy.js.
-  PosBusy.on(`ref:${tabId}`);
+  if (!soOracle) PosBusy.on(`ref:${tabId}`);
   if (!background) {
     status.textContent = 'Buscando dados...';
     status.style.color = 'var(--text-muted)';
@@ -380,6 +385,7 @@ async function loadPositionsForTab(tabId, opts = {}) {
     if (forceOpening) params.set('force_opening', forceOpening);
     if (!tab.useGroups) params.set('use_groups', 'false');
     if (fresh) params.set('fresh', 'true');
+    if (soOracle) params.set('so_oracle', 'true');
     applyUsdbrlParam(params);   // USD/BRL da conversão: travado em D-1 (default) × live
     // ⚠️ `fx_from_deals` NÃO entra aqui de propósito — vai na 2ª onda (loadFxDealsForTab).
     // A query de boletas do Sophis custa ~1,5s contra 0,04s das duas do JRS/JDS juntas, e a
@@ -401,7 +407,15 @@ async function loadPositionsForTab(tabId, opts = {}) {
     if (_posLoadSeq[tabId] !== seq) return;
 
     posDataByTab[tabId] = data;
-    _noteFetchSig(tabId);
+    if (soOracle) {
+      // ⚠️ Só a assinatura de data: o carimbo de IDADE (`_tabFetchedAt`) é dos PREÇOS — a Análise
+      // de Opções reusa o payload com < 10 s achando que o preço é dessa hora (pos-state.js).
+      _tabFetchSig[tabId] = _currentDateSig();
+      if (typeof _autoNotaOracle === 'function') _autoNotaOracle(tabId);
+    } else {
+      _noteFetchSig(tabId);
+      if (typeof _autoNotaPrecos === 'function') _autoNotaPrecos(tabId, data);
+    }
     // Linhas simuladas da aba: repreça e reinjeta ANTES do render (ver pos-simular.js).
     if (typeof simAfterLoad === 'function') await simAfterLoad(tabId);
     noteBbgSource(data);   // estado global (BBG viva/cache) — vale p/ toda a página
@@ -419,7 +433,7 @@ async function loadPositionsForTab(tabId, opts = {}) {
       renderUsdbrlChip(data);
     }
 
-    delete hiddenRows[tabId];
+    if (!soOracle) delete hiddenRows[tabId];   // a automática mantém as linhas ocultas
     if (tabId === activeTraderTab) renderRestoreBtn();
     renderBlacklist(data.blacklist);
     renderExcludedAreas(tabId, data.excluded_rules, data.excluded_count);
@@ -427,18 +441,20 @@ async function loadPositionsForTab(tabId, opts = {}) {
     renderWdoUcToggle(tabId);
     if (typeof simSync === 'function') simSync();
 
-    if (typeof resetPnlForTab === 'function') resetPnlForTab(tabId);  // dados novos → re-render do PnL
+    if (soOracle) { if (typeof _pnlRendered !== 'undefined') _pnlRendered.delete(tabId); }   // re-render, mantendo ocultas/settle
+    else if (typeof resetPnlForTab === 'function') resetPnlForTab(tabId);  // dados novos → re-render do PnL
     if (typeof loadPnlForTab === 'function') loadPnlForTab(tabId);
 
     // 2ª onda: as seções de câmbio (aba do PAbinader). Sem `await` — Posição e PnL já
     // estão na tela e o câmbio se pinta quando chegar. Só na aba ATIVA: pagar 1,5s de
     // Oracle no prefetch de uma aba que ninguém abriu não se justifica (quem abre depois
     // dispara pelo `showTraderTab`).
-    if (tab.fxFromDeals && tabId === activeTraderTab) loadFxDealsForTab(tabId);
+    if (tab.fxFromDeals && tabId === activeTraderTab && !soOracle) loadFxDealsForTab(tabId);
 
     // após a aba ativa carregar, prefetch silencioso das demais (troca de aba instantânea).
     // O "⚡ Só esta aba" passa prefetch:false — as outras carregam ao serem abertas.
     if (!background && prefetch && tabId === activeTraderTab) setTimeout(prefetchOtherTabs, 300);
+    if (tabId === activeTraderTab && typeof renderPrecosSelo === 'function') renderPrecosSelo();
 
   } catch (e) {
     if (!background) {
@@ -447,7 +463,7 @@ async function loadPositionsForTab(tabId, opts = {}) {
     }
   } finally {
     if (_posLoadSeq[tabId] === seq) _posInFlight.delete(tabId);
-    PosBusy.off(`ref:${tabId}`);
+    if (!soOracle) PosBusy.off(`ref:${tabId}`);
     if (!background) btn.disabled = false;
   }
 }
