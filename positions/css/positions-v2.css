@@ -267,7 +267,8 @@ html.theme-v2 .data-table td { padding: 8px 12px; }
    rede para a tela estreita, onde nem UMA tabela cabe. */
 .pnl-fund-row {
   display: flex; flex-direction: column; gap: 10px;
-  /* ⭐ **Os três cards na MESMA largura, a do maior** (04/11/2026, pedido da mesa). O par
+  /* (Até 11/12/2026, abaixo: largura do maior; hoje é a largura cheia, ver a nota seguinte.)
+     ⭐ **Os três cards na MESMA largura, a do maior** (04/11/2026, pedido da mesa). O par
      `width: fit-content` + `align-items: stretch` é o que entrega isso, e os dois são
      necessários: o `fit-content` faz o CONTÊINER encolher até o max-content do filho mais
      largo, e o `stretch` estica os demais até ele.
@@ -276,7 +277,11 @@ html.theme-v2 .data-table td { padding: 8px 12px; }
      medidos), com as colunas desalinhadas de um para o outro.
      ⚠️ `max-width: 100%` continua na frente do `fit-content` para a seção não estourar a
      página, e o `overflow-x` segue como rede na tela estreita. */
-  align-items: stretch; width: fit-content; max-width: 100%;
+  /* ⭐ Largura cheia (11/12/2026, pedido do JLeon: "o card branco preenche a tela toda"): como
+     os cards das outras seções, os três vão até a borda direita — continuam da mesma largura
+     entre si. A foto (⎘ Copiar / envio do WhatsApp) volta ao `fit-content` no clone
+     (`_pnlImageClone`, pnl.js), então a imagem não muda. */
+  align-items: stretch; width: 100%; max-width: 100%;
   overflow-x: auto;
 }
 .pnl-fund-split .card { padding: 10px 12px; }

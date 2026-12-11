@@ -272,6 +272,8 @@ function _pnlImageClone(src, withPrices) {
     }
   }
   clone.style.cssText = 'position:fixed;top:-9999px;left:-9999px;background:var(--bg-card)';
+  // Na tela os cards por fundo vão até a borda (`.pnl-fund-row`, width 100%); na foto, do tamanho da maior tabela.
+  for (const row of clone.querySelectorAll('.pnl-fund-row')) row.style.width = 'fit-content';
   document.body.appendChild(clone);
   return clone;
 }
@@ -735,7 +737,13 @@ const _pnlCopyBtns = `<button class="btn btn-secondary" data-html2canvas-ignore=
         <button class="btn btn-secondary" data-html2canvas-ignore="true" style="padding:2px 10px;font-size:12px" onclick="copySummaryTableWithPrices(this)">⎘ Copy w/ Prices</button>`;
 
 function renderPnlSummary(rows) {
-  const { tbody } = _pnlSummaryBody(_pnlAggregate(rows));
+  const { tbody, grandUsd, grandBps } = _pnlSummaryBody(_pnlAggregate(rows));
+  // Gráfico intradiário ao lado (EMota/ECotrim): o último ponto é este Total Geral. Depois da
+  // inserção do HTML (setTimeout) — o gráfico vive num div irmão, fora deste bloco.
+  if (typeof PnlIntraday !== 'undefined' && PnlIntraday.TABS[activePnlTabId]) {
+    const tab = activePnlTabId;
+    setTimeout(() => PnlIntraday.atualizar(tab, grandUsd, grandBps), 0);
+  }
 
   // build header: unique traders with NAV, same style as positions
   const traders     = pnlData?.traders || {};
@@ -1055,8 +1063,12 @@ function renderPnlSections(data, tabId) {
 
   const mmRows = tabRows.filter(r => _isPnlGroup(r.group));   // tabRows já filtrado (ver rerenderPnlValues)
 
-  container.style.display       = 'inline-flex';
+  // Card de largura cheia (11/12/2026, ver `renderSectionsForTab` no pos-tabs.js). Nas abas com o
+  // gráfico intradiário o container divide a linha com ele (`.pnl-com-intraday`): ali fica do
+  // tamanho da tabela e o gráfico pega o resto.
+  container.style.display       = 'flex';
   container.style.flexDirection = 'column';
+  container.style.flex          = container.parentElement?.classList.contains('pnl-com-intraday') ? '0 0 auto' : '';
   // No split por fundo o bloco pode ficar mais largo que a página: clampar aqui (o
   // containing block é o #pnlSection-*, de largura conhecida) faz o `overflow-x:auto` da
   // `.pnl-fund-row` rolar DENTRO da seção em vez de a página inteira rolar de lado.
@@ -1066,7 +1078,7 @@ function renderPnlSections(data, tabId) {
   if (detailContainer) {
     detailContainer.style.display       = 'flex';
     detailContainer.style.flexDirection = 'column';
-    detailContainer.style.alignItems    = 'flex-start';
+    detailContainer.style.alignItems    = 'stretch';   // card de largura cheia
   }
   const detailCards = sections.map(s => {
     // Card do sleeve de RF: NAV do fundo que detém o veículo, não o NAV de MM do trader

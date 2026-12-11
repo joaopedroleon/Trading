@@ -645,7 +645,12 @@ function _renderSectionsForTab(tabId, allRows) {
   const pnlNavDate    = data?.portfoliorf_nav_date ?? navDate;
   const openingDate   = data?.opening_date;
 
-  container.style.display       = 'inline-flex';
+  /* ⭐ **Card de largura cheia** (11/12/2026, pedido do JLeon: "o card branco preenchido na tela toda,
+     sem depender do conteúdo"): o container é block-level (`flex`) e os cards esticam até a borda
+     direita da aba; a tabela continua `width:auto`, alinhada à esquerda DENTRO do card. O "⎘ Copiar"
+     não muda: o alvo dele é o `.section-copy-target`, que segue `fit-content` (do tamanho da tabela).
+     Antes era `inline-flex` (encolhe até o conteúdo) e cada card saía de uma largura. */
+  container.style.display       = 'flex';
   container.style.flexDirection = 'column';
   /* ☠️ **A TRAVA DE LARGURA DA ABA** (09/10/2026). `inline-flex` é shrink-to-fit: a largura
      do container é a do card MAIS LARGO, sem teto — então qualquer tabela que cresça empurra
@@ -666,7 +671,7 @@ function _renderSectionsForTab(tabId, allRows) {
   if (prevContainer) {
     prevContainer.style.display       = 'flex';
     prevContainer.style.flexDirection = 'column';
-    prevContainer.style.alignItems    = 'flex-start';
+    prevContainer.style.alignItems    = 'stretch';   // card de largura cheia (ver acima)
     prevContainer.innerHTML           = '';   // trader sem MM Prev não deixa card velho no fim
   }
 
@@ -805,10 +810,10 @@ function _renderSectionsForTab(tabId, allRows) {
           <div class="section-title" style="padding:8px 0 8px 0;display:flex;align-items:baseline;gap:16px">
             <span>MM Prev <span style="font-weight:400;color:var(--text-muted);font-size:13px">— ${s.trader}</span></span>
             ${navStr ? `<span style="font-weight:400;color:var(--text-muted);font-size:12px">${navStr}</span>` : ''}
-            <button class="btn" id="${sectionRestoreId(s)}" style="margin-left:auto;padding:2px 10px;font-size:12px;background:var(--red);color:#fff;display:none"
+            <button class="btn" id="${sectionRestoreId(s)}" style="padding:2px 10px;font-size:12px;background:var(--red);color:#fff;display:none"
                     onclick="event.stopPropagation();restoreHiddenInSection('${sectionBodyId(s)}')"
                     title="Traz de volta as linhas ocultas DESTA tabela (pelo ✕ de linha). Só esta seção."></button>
-            <span class="mmPrevArrow" style="font-size:13px;color:var(--text-muted)">▶</span>
+            <span class="mmPrevArrow" style="margin-left:auto;font-size:13px;color:var(--text-muted)">▶</span>
           </div>
         </div>
         <div id="${bodyWrapId}" style="display:none">
