@@ -584,7 +584,7 @@ function renderAllocTable(allRows, trader, filterFn = applyFilters) {
       ${finalCell}
       ${showRf ? rfCheckCell(rfCfgDoTrader(rfCfg, mm.trader), { mmQty: mmFinal, mmRow: mm,
                                       rfQty: rfAll.length ? rfFinal : null,
-                                      row: rfLineRow(rfCfg, mm, rfAll) }) : ''}
+                                      row: rfLineRow(rfCfgDoTrader(rfCfg, mm.trader), mm, rfAll) }) : ''}
     </tr>`;
   }).join('');
 
@@ -625,7 +625,7 @@ function renderAllocTable(allRows, trader, filterFn = applyFilters) {
 
   // Rodapé do sleeve: o 2º check NO AGREGADO — o alvo fixo contra o que os NAVs de hoje
   // pedem para a exposição dar 1/10. É esta linha que acusa quando os 4% envelheceram.
-  const rfFootTr = showRf ? `<tr><td class="aux-foot" colspan="${NCOL}" style="font-size:11px;color:var(--text-muted)"><div>${rfTargetNote(rfCfg)}</div></td></tr>` : '';
+  const rfFootTr = showRf ? `<tr><td class="aux-foot" colspan="${NCOL}" style="font-size:11px;color:var(--text-muted)"><div>${rfTargetNote(rfCfgDoTrader(rfCfg, trader))}</div></td></tr>` : '';
 
   return `<table class="data-table alloc-table" style="white-space:nowrap;width:auto">
     <thead><tr>
@@ -859,14 +859,21 @@ function rfCheckCell(cfg, { mmQty, rfQty, row, mmRow } = {}) {
       /* ⭐ O % no lugar do "OK" (01/12/2026, mesa: *"gostava qnd voce mostrava o %, mesmo que
          mostrando verde ou vermelho"*): a fatia nominal da moeda de MAIOR exposição no MM —
          a mesma régua do ramo de baixo. Em resíduo ela costuma ser 0 %, e é isso que se lê. */
+      /* ☠️ **Em resíduo a célula diz "resíduo", não um %** (16/12/2026, mesa: "o check está dando
+         um % maluco no CLP do LAguiar"). A fatia nominal aqui é resto ÷ resto — RF −US$ 915 ÷ MM
+         −US$ 19 mil = 4,8% —, abaixo do piso dos dois lados, e lida contra o alvo parece medida.
+         O número fica no hover (o pedido de 01/12 de ver o % vale onde ele mede alguma coisa). */
       const _ref = uteis.reduce((a, b) =>
         Math.abs(b.mm_usd ?? 0) > Math.abs(a.mm_usd ?? 0) ? b : a);
+      const _fat = _share(_ref.rf_usd, _ref.mm_usd);
       return `<td class="check-cell alloc-ok" title="${_tt(
         `✓ ${_vert} não está na proporção vértice a vértice — mas foi conferido o agregado: as `
         + 'moedas do par estão em resíduo nos dois lados (no MM o net se cancela entre pares), '
         + 'então não há exposição a espelhar.'
-        + `\n\n${_linTxt}\n${_aggTxt}` + _rodape)}">${
-        _vere(_share(_ref.rf_usd, _ref.mm_usd), '✓')}</td>`;
+        + `\n\n${_linTxt}\n${_aggTxt}`
+        + `\n\n  ${_ref.ccy}: RF ${fmtMoneyTxt(_ref.rf_usd)} ÷ MM ${fmtMoneyTxt(_ref.mm_usd)}`
+        + (_fat != null ? ` = ${fmtPct(_semZeroNegativo(_fat))} — resto ÷ resto, não é medida` : '')
+        + _rodape)}">resíduo ✓</td>`;
     }
     const pior = mat.reduce((a, b) =>
       Math.abs(b.ratio / alvoExp - 1) > Math.abs(a.ratio / alvoExp - 1) ? b : a);
@@ -1010,7 +1017,9 @@ function rfCheckHead(cfg, merged, quebra) {
   const _porArea  = (typeof rfTargetsByArea === 'function') ? rfTargetsByArea(cfg) : [];
   const _alvos    = [...new Set(_porArea.map(x => x.alvo))];
   const _alvoHoje = _alvos.length === 1 ? _alvos[0] : rfAllocTarget(cfg);
-  const alvo = (_alvos.length <= 1 && _alvoHoje != null) ? ' ' + fmtPct(_alvoHoje) : '';
+  // Dois espelhadores sem `_trader`: cada um tem o seu alvo — o rótulo não anuncia o do 1º (16/12/2026).
+  const _doisTrs = !cfg?._trader && _trs.length > 1;
+  const alvo = (!_doisTrs && _alvos.length <= 1 && _alvoHoje != null) ? ' ' + fmtPct(_alvoHoje) : '';
   // Duas linhas: "Check RF" em cima, o alvo embaixo — ver o comentário do cabeçalho da
   // auxiliar. O rótulo é o mais largo da coluna (as células são ✓ ou "⚠ 9,9%").
   // ⚠️ Fallback sem a palavra "sleeve" (vocabulário interno que a mesa mandou tirar em
@@ -1023,10 +1032,15 @@ function rfCheckHead(cfg, merged, quebra) {
   const _fundo = rfSleeveFundLabel(cfg);
   /* A lista de alvos por área vai para o hover — é lá que cabe dizer POR QUE são dois, e
      ela sai do payload, não de texto escrito aqui. */
-  const _linhasAlvo = _porArea.length
-    ? _porArea.map(x => '  · ' + rfAreaPt(x.area) + ': ' + fmtPct(x.alvo)
-        + ' (' + x.fundos.join(' + ') + ')').join('\n')
-    : null;
+  /* ☠️ **Com dois espelhadores o alvo é POR TRADER** (16/12/2026, mesa: "na legenda só está o % do
+     Abinader"): cada um tem o seu NAV de MM no denominador. Sem `_trader` (a coluna confere os dois),
+     o hover lista os alvos de cada um pela vista do `rfCfgDoTrader`, não os do 1º da lista. */
+  const _linhasDe = (c) => (rfTargetsByArea(c) || []).map(x => '  · ' + rfAreaPt(x.area) + ': '
+      + fmtPct(x.alvo) + ' (' + x.fundos.join(' + ') + ')').join('\n');
+  const _porTrader = !cfg?._trader && _trs.length > 1 && typeof rfCfgDoTrader === 'function';
+  const _linhasAlvo = _porTrader
+    ? _trs.map(t => (cfg?.labels?.[t] ?? t) + ':\n' + _linhasDe(rfCfgDoTrader(cfg, t))).join('\n')
+    : (_porArea.length ? _linhasDe(cfg) : null);
   const tip = 'Veredito da posição espelhada do trader nesta linha — detalhe no hover de cada célula.\n\n'
     + (_porArea.length > 1
         ? 'O ALVO DEPENDE DO QUE A LINHA É, porque nem todo fundo de RF recebe todo book:\n'
@@ -1037,7 +1051,7 @@ function rfCheckHead(cfg, merged, quebra) {
     + fmtPct(cfg?.exposure_ratio) + ' da exposição do MM.\n'
     + 'Opção e demais: linha a linha, pela QUANTIDADE, contra o alvo da área dela.\n\n'
     + 'O alvo NÃO é constante: cada parcela é ' + fmtPct(cfg?.exposure_ratio)
-    + ' × NAV do fundo ÷ NAV de MM do ' + (tr ?? 'trader')
+    + ' × NAV do fundo ÷ NAV de MM do ' + (_porTrader ? 'trader da linha' : (tr ?? 'trader'))
     + ', refeito a cada carga. A regra combinada é a de EXPOSIÇÃO; a proporção de '
     + 'quantidade é o que a executa, e ela anda com os NAVs.\n\n'
     + '"—" = não afirmado (sem par no MM, abaixo do piso de material, ou falta um NAV).';
@@ -2925,7 +2939,7 @@ function renderFundBreakTable(mainRows, fundRows, fundNavs, filterFn, offshoreFu
                linha de JUROS deve espelhar nos DOIS fundos, então o alvo é 4,5% + 1,4%
                mesmo que só uma perna tenha sido boletada — é assim que a perna que falta
                aparece. Usar o alvo dos veículos TOCADOS daria ✓ numa linha pela metade. */
-            row: rfLineRow(rfCfg, r, [r]) }) : ''}
+            row: rfLineRow(rfCfgDoTrader(rfCfg, r.trader), r, [r]) }) : ''}
       </tr>`;
     }
 
