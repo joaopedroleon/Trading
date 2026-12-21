@@ -89,6 +89,9 @@ function showTraderTab(tabId) {
     requestAnimationFrame(() => _alignAuxTables(tabId));
     const wasDirty = _dirtyTabs.delete(tabId);
     if (wasDirty) { renderSectionsForTab(tabId, posDataByTab[tabId].rows); renderWdoUcToggle(tabId); }
+    // Cache do PREFETCH não tem a 2ª onda do PnL (saldo de câmbio por moeda): dispara ANTES do
+    // `loadPnlForTab`, que a vê em voo e espera.
+    if (!_fxSaldosValido(tabId)) loadFxSaldosForTab(tabId);
     if (typeof loadPnlForTab === 'function') {
       loadPnlForTab(tabId);
       if (wasDirty && typeof rerenderPnlValues === 'function') rerenderPnlValues();
@@ -331,6 +334,8 @@ function changeTabTrader(tabId, trader) {
   if (label) label.textContent = trader;
   delete posDataByTab[tabId];
   delete fxDealsByTab[tabId];
+  delete fxSaldosByTab[tabId];
+  _fxSaldosFailed.delete(tabId);
   delete hiddenRows[tabId];
   for (const id of [`fxCcyContainer-${tabId}`, `fxFutContainer-${tabId}`, `fxTieout-${tabId}`]) {
     const el = document.getElementById(id);
@@ -443,6 +448,12 @@ async function loadPositionsForTab(tabId, opts = {}) {
 
     if (soOracle) { if (typeof _pnlRendered !== 'undefined') _pnlRendered.delete(tabId); }   // re-render, mantendo ocultas/settle
     else if (typeof resetPnlForTab === 'function') resetPnlForTab(tabId);  // dados novos → re-render do PnL
+    // ⭐ PnL de câmbio pelo SALDO de cada moeda: 2ª onda, disparada ANTES do `loadPnlForTab`
+    // para ele já a ver "em voo" e esperar (a Posição acima já está desenhada). A automática só
+    // Oracle não a refaz — reaproveita o bloco do dia (`fxSaldosAttach`, pnl.js).
+    // Só na aba ATIVA (como a de câmbio abaixo): o prefetch não paga o Sophis — abrir a aba
+    // é o gatilho (`showTraderTab`).
+    if (!soOracle && tabId === activeTraderTab) loadFxSaldosForTab(tabId);
     if (typeof loadPnlForTab === 'function') loadPnlForTab(tabId);
 
     // 2ª onda: as seções de câmbio (aba do PAbinader). Sem `await` — Posição e PnL já
@@ -568,6 +579,58 @@ async function loadFxDealsForTab(tabId) {
   } finally {
     PosBusy.off(`fxlegs:${tabId}`);
     _fxDealsInFlight.delete(tabId);
+  }
+}
+
+/* ── 2ª ONDA do PnL: saldo de câmbio por moeda (todas as abas de trader) ────────────────
+   O MESMO `/reference` com `fx_saldos=true` (pernas de abertura do Sophis + curva de cada moeda
+   contra o dólar — positions/fx_saldos.py). Só o bloco `fx_saldos` é guardado: a tabela de
+   Posição e as linhas seguem as da 1ª onda (a mesa pediu a posição primeiro, o PnL depois).
+   ⚠️ `fresh` nunca é repassado (a 1ª onda acabou de buscar os preços — ver `loadFxDealsForTab`).
+   Guarda de data E de trader: resposta de outra "Data ref"/"Forçar D-1" ou de outro trader do
+   dropdown (aba `pabinader` = PAbinader · LAguiar) é descartada; o cache guarda os dois.
+   Falhou → o PnL sai na conta antiga (qtd do gerencial × Δforward) e o quadro por moeda avisa. */
+function _fxSaldosEmVoo(tabId) {
+  const tab = TRADER_TABS.find(t => t.id === tabId);
+  return !!tab && _fxSaldosInFlight.has(`${tabId}|${tab.trader}`);
+}
+function _fxSaldosValido(tabId) {          // bloco da 2ª onda é desta data e deste trader
+  const tab = TRADER_TABS.find(t => t.id === tabId), c = fxSaldosByTab[tabId];
+  return !!(tab && c && c.sig === _currentDateSig() && c.trader === tab.trader);
+}
+async function loadFxSaldosForTab(tabId) {
+  const tab = TRADER_TABS.find(t => t.id === tabId);
+  if (!tab || _fxSaldosEmVoo(tabId)) return;
+  const sig = _currentDateSig();
+  const trader = tab.trader;
+  const voo = `${tabId}|${trader}`;
+  _fxSaldosInFlight.add(voo);
+  if (typeof PosBusy !== 'undefined') PosBusy.on(`fxsaldos:${tabId}`);
+  try {
+    const params = new URLSearchParams({ trader, fx_saldos: 'true' });
+    const refDate = document.getElementById('refDate').value;
+    if (refDate) params.set('ref_date', refDate);
+    const forceOpening = document.getElementById('forceOpening').value;
+    if (forceOpening) params.set('force_opening', forceOpening);
+    if (!tab.useGroups) params.set('use_groups', 'false');
+    applyUsdbrlParam(params);
+    const data = await (await fetch(`${API_BASE}/api/positions/reference?${params}`)).json();
+    if (_currentDateSig() !== sig || tab.trader !== trader) return;
+    if (data.error) throw new Error(data.error);
+    const blk = data.fx_saldos;
+    if (!blk || blk.erro) throw new Error(blk?.erro || 'payload sem o bloco fx_saldos');
+    fxSaldosByTab[tabId] = { sig, trader, data: blk };
+    _fxSaldosFailed.delete(tabId);
+  } catch (e) {
+    console.warn('PnL de câmbio por saldo (2ª onda) falhou:', e);
+    _fxSaldosFailed.add(tabId);
+  } finally {
+    _fxSaldosInFlight.delete(voo);
+    if (typeof PosBusy !== 'undefined') PosBusy.off(`fxsaldos:${tabId}`);
+    if (_currentDateSig() === sig && tab.trader === trader) {
+      if (typeof _pnlRendered !== 'undefined') _pnlRendered.delete(tabId);   // mantém ocultas
+      if (typeof loadPnlForTab === 'function') loadPnlForTab(tabId);
+    }
   }
 }
 

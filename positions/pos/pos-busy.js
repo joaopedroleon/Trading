@@ -87,7 +87,10 @@ const PosBusy = (() => {
   // cobrir ambos — senão o card colapsado ficaria "aceso" com o número velho.
   for (const t of TRADER_TABS) {
     SECTIONS[`pos:${t.id}`] = { src: `ref:${t.id}`, containers: [`posContainer-${t.id}`, `posPrevContainer-${t.id}`] };
-    SECTIONS[`pnl:${t.id}`] = { src: `ref:${t.id}`, containers: [`pnlContainer-${t.id}`, `pnlDetailContainer-${t.id}`] };
+    // `fxsaldos:*` = 2ª onda do PnL (saldo de câmbio por moeda): o PnL fica velado até ela chegar.
+    SECTIONS[`pnl:${t.id}`] = { src: `ref:${t.id}`, also: [`fxsaldos:${t.id}`],
+                                containers: [`pnlContainer-${t.id}`, `pnlDetailContainer-${t.id}`,
+                                             `fxSaldoContainer-${t.id}`] };
     // A seção de CÂMBIO da aba do PAbinader vive de um source PRÓPRIO (`fxlegs:*`), e não do
     // `ref:*` — é justamente o ponto da 2ª onda: ela segue acesa ("Atualizando…") depois que
     // Posição e PnL já apagaram. Um source só faria as três esperarem a query do Sophis, que

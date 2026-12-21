@@ -100,6 +100,15 @@ const wdoUcAggregated      = new Set(); // tabIds com agregação WDO+UC ativa
    dois payloads no mesmo lugar faria a 2ª onda reescrever a tabela principal, que é
    exatamente o que não se quer. Ver pos-fxlegs.js e `loadFxDealsForTab` (pos-tabs.js). */
 const fxDealsByTab = {};             // tabId → payload da 2ª onda (só as seções de câmbio)
+/* Saldos de CÂMBIO por moeda — o PnL de câmbio de TODA aba de trader (21/12/2026). 2ª onda do
+   `/reference` com `fx_saldos=true` (ver positions/fx_saldos.py e `fxSaldosAttach` no pnl.js): a
+   Posição sai na 1ª onda e o PnL espera esta. tabId → {sig, trader, data: bloco `fx_saldos`}
+   (o trader conta: a aba `pabinader` é dropdown). Em voo: `tabId|trader`. Só a aba ATIVA pede. A
+   atualização automática (só Oracle) reaproveita o bloco: as pernas de ABERTURA não mudam no dia
+   e a perna do dia sai da própria linha. */
+const fxSaldosByTab = {};
+const _fxSaldosInFlight = new Set();
+const _fxSaldosFailed = new Set();
 /* Cache da aba MARGEM B3 (fundos pessoa física) — `conta → payload`, mais o envelope.
    ☠️ A chave é a CONTA, não a aba: as duas contas convivem na mesma aba "IMPAR / VISTA",
    e é por conta que se grava a quantidade operada. ☠️ E fica SEPARADO do `posDataByTab`

@@ -85,10 +85,23 @@ let _pxSettleMsg = '';
 function loadPnlForTab(tabId) {
   const data = posDataByTab[tabId];
   if (!data?.rows) return;
+  fxSaldosAttach(tabId);       // pernas/curvas do câmbio por moeda (payload ou 2ª onda)
   if (tabId !== activeTraderTab) return;
   activePnlTabId = tabId;
   pnlData = data;
-  buildPnlRowMap(data.rows);   // repoint do rowMap p/ edição (barato)
+  // ⭐ A Posição sai primeiro; o PnL ESPERA a 2ª onda (saldo de câmbio por moeda) — pedido da
+  // mesa (21/12/2026): mostrar um PnL de câmbio que muda 2 s depois leria como erro de conta.
+  if (!data._fxSaldos && typeof _fxSaldosEmVoo === 'function' && _fxSaldosEmVoo(tabId)) {
+    const c = document.getElementById(`pnlContainer-${tabId}`);
+    if (c) c.innerHTML = '<div class="card no-data">Calculando o PnL — saldo de câmbio por moeda '
+      + '(boletas do Sophis + curva de cada moeda contra o dólar)…</div>';
+    const dc = document.getElementById(`pnlDetailContainer-${tabId}`);
+    if (dc) dc.innerHTML = '';
+    _fxSaldoSecao(tabId, null);   // seção "Saldo por moeda" some até a 2ª onda chegar
+    _pnlRendered.delete(tabId);
+    return;
+  }
+  buildPnlRowMap(_pnlAllRows(data));   // repoint do rowMap p/ edição (barato)
   // Só renderiza o DOM na 1ª vez; trocar de aba e voltar reusa o que já está montado
   // (preserva linhas de PnL ocultas e o estado colapsado do detalhe).
   if (!_pnlRendered.has(tabId)) {
@@ -340,6 +353,270 @@ function pnlRowKey(r) {
   return rowKey(r);
 }
 
+/* ══ CÂMBIO PELO SALDO DE CADA MOEDA (21/12/2026) ═══════════════════════════════════════
+   O gerencial vê o livro de câmbio por VÉRTICE, na moeda-base do par (USD no USD/COP). Numa
+   rolagem as pontas em dólar não fecham e a de COP fecha — e a conta antiga (qtd × Δforward)
+   dava PnL de COP ao dólar que sobra. Aqui cada linha é o que ela é: DUAS pernas, uma em cada
+   moeda; o livro é em USD; o resultado é a variação de cada moeda NÃO-USD contra o dólar, no
+   forward do vértice — crosses inclusive (EUR/MXN = EUR e MXN, cada um contra o dólar).
+     U_c = dólares por 1 unidade de c no vencimento  ·  estoque = Σ saldo_abertura × (U1 − U0)
+     boleta do dia = pernas dela valendo U1 a partir de zero
+   Mesma conta do backend (`positions/fx_saldos.leg_breakdown`, travada em
+   tests/test_fx_saldos.py). Aqui ela existe por causa da MARRETA de preço do par, que manda no
+   U1 (e a perna do dia sai da própria linha, então a automática só Oracle não precisa do Sophis). */
+function _pnlAllRows(data) {
+  return data?._fxExtra?.length ? data.rows.concat(data._fxExtra) : (data?.rows || []);
+}
+
+function fxSaldosAttach(tabId) {
+  const data = posDataByTab[tabId];
+  if (!data?.rows) return;
+  let blk = (data.fx_saldos && !data.fx_saldos.erro) ? data.fx_saldos : null;   // snapshot/payload
+  const c = (typeof fxSaldosByTab !== 'undefined') ? fxSaldosByTab[tabId] : null;
+  if (!blk && c && (typeof _fxSaldosValido !== 'function' || _fxSaldosValido(tabId))) blk = c.data;
+  data._fxSaldos = blk || null;
+  data._fxExtra = [];
+  for (const r of data.rows) { delete r._fxs; }
+  if (!blk) return;
+  const key = (o, pair) => [o.group, o.trader, o.area, o.subarea, o.strategy, pair,
+    String(o.maturity || '').slice(0, 10)].map(v => v == null ? '' : String(v)).join('||');
+  const byKey = new Map();
+  for (const e of blk.entries || []) {
+    const k = key(e, e.pair);
+    let m = byKey.get(k);
+    if (!m) byKey.set(k, m = { lo: [0, 0], byFund: {}, e });
+    m.lo[0] += e.base_open; m.lo[1] += e.ctr_open;
+    const f = m.byFund[e.fund_label] || (m.byFund[e.fund_label] = [0, 0]);
+    f[0] += e.base_open; f[1] += e.ctr_open;
+  }
+  const used = new Set();
+  for (const r of data.rows) {
+    if (!r.is_fx) continue;
+    const k = key(r, r.instrument_name);
+    const m = used.has(k) ? null : byKey.get(k);
+    used.add(k);
+    // gerencial com abertura e o Sophis sem nada: conta antiga (o quadro conta a linha)
+    if (!m && !byKey.has(k) && (r.opening_qty ?? 0) !== 0) continue;
+    r._fxs = { lo: m ? m.lo : [0, 0], byFund: m ? m.byFund : {}, rates: blk.rates || {} };
+  }
+  const navOf = (g, t) => {
+    const r = data.rows.find(x => x.group === g && x.trader === t && x.nav);
+    if (r) return r.nav;
+    if (data.rf_sleeve && g === data.rf_sleeve.group) return data.rf_sleeve.nav;
+    return data.traders?.[t] ?? null;
+  };
+  for (const [k, m] of byKey) {
+    if (used.has(k)) continue;
+    const e = m.e, mat = String(e.maturity || '').slice(0, 10);
+    data._fxExtra.push({
+      group: e.group, trader: e.trader, area: e.area, subarea: e.subarea, strategy: e.strategy,
+      instrument_name: e.pair, instrument_reference: `${e.pair} ${mat.replace(/-/g, '/')}`,
+      maturity: mat, is_fx: true, fx_so_saldo: true, currency: e.ccy_ctr,
+      opening_qty: 0, traded_qty: 0, final_qty: 0, buy_qty: 0, sell_qty: 0, price: null,
+      nav: navOf(e.group, e.trader),
+      _fxs: { lo: m.lo, byFund: m.byFund, rates: blk.rates || {} },
+    });
+  }
+}
+
+// Linhas por fundo das linhas só-de-saldo (o split do PortfolioRF), uma por fundo com perna.
+function _fxExtraFundRows(data) {
+  const out = [];
+  for (const x of data?._fxExtra || []) {
+    for (const fl of Object.keys(x._fxs?.byFund || {})) out.push({ ...x, fund_label: fl });
+  }
+  return out;
+}
+
+function fxLegPnl(r, lo) {
+  const f = r._fxs;
+  if (!f?.rates) return null;
+  lo = lo || f.lo || [0, 0];
+  const [a, b] = String(r.instrument_name || '').toUpperCase().split('/').map(x => x.trim());
+  if (!a || !b || a.length !== 3 || b.length !== 3) return null;
+  const m = String(r.maturity || '').slice(0, 10);
+  const R = (c, k) => c === 'USD' ? 1 : ((f.rates[`${c}|${m}`] || {})[k] ?? null);
+  let u0a = R(a, 'u0'), u0b = R(b, 'u0'), u1a = R(a, 'u1'), u1b = R(b, 'u1');
+  const p0 = r.price;
+  if (p0) {
+    if (a === 'USD') u0b = 1 / p0; else if (b === 'USD') u0a = p0; else if (u0a != null) u0b = u0a / p0;
+  }
+  const ik = instKey(r);
+  if (priceOverrides.has(ik)) {
+    const p1 = priceOverrides.get(ik);
+    if (p1) { if (a === 'USD') u1b = 1 / p1; else if (b === 'USD') u1a = p1; else if (u1a != null) u1b = u1a / p1; }
+  }
+  if (u1a == null || u1b == null) return null;
+  const [bo, co] = lo;
+  if ((bo && u0a == null) || (co && u0b == null)) return null;
+  const bq = r.buy_qty ?? 0, sq = r.sell_qty ?? 0, ab = r.avg_buy_price, av = r.avg_sell_price;
+  const estA = bo ? bo * (u1a - u0a) : 0, estB = co ? co * (u1b - u0b) : 0;
+  const comp = (bq && ab != null) ? bq * u1a - bq * ab * u1b : 0;
+  const vend = (sq && av != null) ? -sq * u1a + sq * av * u1b : 0;
+  const finA = bo + (bq - sq), finB = co + (sq * (av ?? 0) - bq * (ab ?? 0));
+  return {
+    estoque: estA + estB, compra: comp, venda: vend, total: estA + estB + comp + vend,
+    ccy: { [a]: { saldo: finA, usd: finA * u1a, est: estA }, [b]: { saldo: finB, usd: finB * u1b, est: estB } },
+    tradedTo: a === 'USD' ? b : (b === 'USD' ? a : b), cross: a !== 'USD' && b !== 'USD',
+    pairLive: a === 'USD' ? 1 / u1b : (b === 'USD' ? u1a : u1a / u1b),
+  };
+}
+
+// A conta ANTIGA da linha (qtd do gerencial × Δforward) — só para o quadro declarar a diferença.
+function _pnlFxGerencial(r) {
+  if (r.fx_so_saldo) return 0;
+  const cf = r.calc_factor, p1 = effectivePrice(r);
+  if (cf == null || p1 == null) return r.fx_pnl_gerencial ?? r.total_usd ?? 0;
+  const p0 = r.price, ab = r.avg_buy_price, av = r.avg_sell_price;
+  return (p0 != null ? (r.opening_qty ?? 0) * cf * (p1 - p0) : 0)
+       + (ab != null ? (r.buy_qty ?? 0) * cf * (p1 - ab) : 0)
+       + (av != null ? (r.sell_qty ?? 0) * cf * (av - p1) : 0);
+}
+
+/* Quadro "Câmbio por moeda" da seção de PnL: saldo de cada moeda não-USD, o equivalente em
+   dólar e o PnL que ela deu — e a diferença contra a conta pelo gerencial por vértice. */
+/* Onde o quadro mora: seção própria "Câmbio por moeda" logo depois da do PnL
+   (#fxSaldoSection-*, positions.html — pedido da mesa, 21/12/2026), visível só com câmbio na aba.
+   Sem a seção (snapshot estático) o quadro volta para baixo do resumo do PnL. */
+function _fxSaldoPorVertice() {
+  try { return localStorage.getItem('pos.fxSaldoVert.v1') !== 'moeda'; } catch { return true; }
+}
+function toggleFxSaldoVertice(tabId) {
+  try { localStorage.setItem('pos.fxSaldoVert.v1', _fxSaldoPorVertice() ? 'moeda' : 'vertice'); } catch {}
+  const pan = document.getElementById(`fxSaldoPanel-${tabId}`);
+  if (pan) pan.outerHTML = renderFxSaldoPanel(null, tabId);
+}
+
+function _fxSaldoSecao(tabId, mmRows) {
+  const c = document.getElementById(`fxSaldoContainer-${tabId}`);
+  if (!c) return renderFxSaldoPanel(mmRows, tabId);
+  c.innerHTML = mmRows ? renderFxSaldoPanel(null, tabId, true) : '';
+  const sec = document.getElementById(`fxSaldoSection-${tabId}`);
+  if (sec) sec.style.display = (mmRows && _fxSaldoTodas(tabId).length) ? '' : 'none';
+  return '';
+}
+
+/* ⭐ ESCOPO do "Saldo por moeda" = TODOS os livros do trader por padrão (MM, MM Prev, RF do sleeve,
+   MM Allocation… — pedido da mesa, 21/12/2026), com botão por livro para recortar. A escolha vale
+   só enquanto a página está aberta: toda carga volta a "tudo". ⚠️ A seção de PnL acima continua
+   SÓ com os grupos de PnL (`_isPnlGroup`); aqui o PnL é o do recorte escolhido. Os filtros de
+   escopo da aba (`no_hedge_cambial`…) valem aqui também. */
+const _fxSaldoGrupos = {};          // tabId → Set de livros escolhidos (ausente = todos)
+const _FX_SALDO_ORDEM = ['MM', 'MM Allocation', 'Todos', 'MM Prev', 'RF Offshore'];
+/* Livro = grupo; linha de OUTRO trader (o sleeve PAbinader/LAguiar na aba do PortfolioRF) vira um livro
+   POR TRADER, com o nome dele no botão (pedido da mesa, 21/12/2026: ver só o PortfolioRF, só o LAguiar…). */
+function _fxSaldoChave(r, tabId) {
+  const dono = (typeof TRADER_TABS !== 'undefined') ? TRADER_TABS.find(t => t.id === tabId)?.trader : null;
+  return (dono && r.trader && r.trader !== dono) ? `${r.group}|${r.trader}` : r.group;
+}
+const _fxSaldoRotulo = k => { const [g, t] = String(k).split('|'); return t || ({ 'RF Offshore': 'RF', 'Todos': 'PortfolioRF' }[g] || g); };
+const _fxSaldoOrdem = k => { const [g, t] = String(k).split('|'); return ((_FX_SALDO_ORDEM.indexOf(g) + 99) % 99) * 10 + (t ? 1 : 0); };
+function _fxSaldoTodas(tabId) {
+  const data = posDataByTab[tabId];
+  return data?.rows ? _pnlTabFilterRows(_pnlAllRows(data)).filter(r => r.is_fx) : [];
+}
+function toggleFxSaldoGrupo(tabId, g) {
+  const todos = [...new Set(_fxSaldoTodas(tabId).map(r => _fxSaldoChave(r, tabId)))];
+  const sel = new Set(_fxSaldoGrupos[tabId] || todos);
+  if (sel.has(g)) { if (sel.size > 1) sel.delete(g); } else sel.add(g);
+  if (todos.every(x => sel.has(x))) delete _fxSaldoGrupos[tabId]; else _fxSaldoGrupos[tabId] = sel;
+  const pan = document.getElementById(`fxSaldoPanel-${tabId}`);
+  if (pan) pan.outerHTML = renderFxSaldoPanel(null, tabId);
+}
+
+function renderFxSaldoPanel(_rows, tabId, emSecao = !!document.getElementById(`fxSaldoContainer-${tabId}`)) {
+  const data = posDataByTab[tabId];
+  const todas = _fxSaldoTodas(tabId);
+  const grupos = [...new Set(todas.map(r => _fxSaldoChave(r, tabId)))]
+    .sort((a, b) => _fxSaldoOrdem(a) - _fxSaldoOrdem(b) || String(a).localeCompare(String(b)));
+  const sel = _fxSaldoGrupos[tabId] || null;
+  const fxRows = todas.filter(r => !sel || sel.has(_fxSaldoChave(r, tabId)));
+  const id = `fxSaldoPanel-${tabId}`;
+  if (!fxRows.length) return `<div id="${id}"></div>`;
+  const falhou = typeof _fxSaldosFailed !== 'undefined' && _fxSaldosFailed.has(tabId);
+  if (!data?._fxSaldos) {
+    return `<div id="${id}" class="card" style="font-size:11.5px;color:var(--yellow)">⚠ Câmbio na conta
+      antiga (qtd do gerencial × Δforward)${falhou ? ': o saldo por moeda não carregou — ⟳ da seção de PnL tenta de novo' : ''}.</div>`;
+  }
+  const agg = {};
+  let novo = 0, antigo = 0, nAntiga = 0, crossDia = false;
+  for (const r of fxRows) {
+    const fx = r._fxs?.rates ? fxLegPnl(r) : null;
+    if (!fx) { nAntiga++; const g = _pnlFxGerencial(r); novo += g; antigo += g; continue; }
+    novo += fx.total; antigo += _pnlFxGerencial(r);
+    const mat = String(r.maturity || '').slice(0, 10);
+    const cel = c => {
+      const A = agg[c] || (agg[c] = { saldo: 0, usd: 0, est: 0, dia: 0, vert: {} });
+      return [A, A.vert[mat] || (A.vert[mat] = { saldo: 0, usd: 0, est: 0, dia: 0 })];
+    };
+    for (const [c, v] of Object.entries(fx.ccy)) {
+      if (c === 'USD') continue;
+      for (const X of cel(c)) { X.saldo += v.saldo; X.usd += v.usd; X.est += v.est; }
+    }
+    const dia = fx.compra + fx.venda;
+    if (dia && fx.tradedTo !== 'USD') {
+      for (const X of cel(fx.tradedTo)) X.dia += dia;
+      if (fx.cross) crossDia = true;
+    }
+  }
+  // moeda que zerou e não deu PnL (perna fechada inteira) não ocupa linha
+  const vivo = A => Math.abs(A.usd) >= 0.5 || Math.abs(A.est + A.dia) >= 0.5;
+  const ccys = Object.keys(agg).filter(c => vivo(agg[c]))
+    .sort((x, y) => Math.abs(agg[y].usd) - Math.abs(agg[x].usd));
+  const nf = v => (v ?? 0).toLocaleString('en-US', { maximumFractionDigits: 0 });   // = fmtMoney da tabela
+  let tUsd = 0, tEst = 0, tDia = 0;
+  // Quebra por VÉRTICE (pedido da mesa, 21/12/2026): a moeda é o subtotal e, abaixo, o saldo dela
+  // em cada data. Botão alterna (`localStorage` `pos.fxSaldoVert.v1`, padrão = por vértice).
+  const porVert = _fxSaldoPorVertice();
+  // Só o PnL total (pedido da mesa, 21/12/2026): a quebra estoque × boletas do dia saiu da tabela;
+  // `est`/`dia` seguem somados porque o total é a soma dos dois.
+  const celulas = A => `<td class="num">${nf(A.saldo)}</td><td class="num">${fmtUSD(A.usd)}</td>
+      <td class="num">${fmtUSD(A.est + A.dia)}</td>`;
+  const linhas = ccys.map(c => {
+    const A = agg[c]; tUsd += A.usd; tEst += A.est; tDia += A.dia;
+    const verts = Object.keys(A.vert).filter(m => vivo(A.vert[m]) || Math.abs(A.vert[m].saldo) >= 0.5).sort();
+    const cab = `<tr${porVert ? ' style="font-weight:600;background:var(--border)"' : ''}><td>${c}${porVert ? ` <span style="font-weight:400;color:var(--text-muted);font-size:10px">${verts.length} vért.</span>` : ''}</td>${celulas(A)}</tr>`;
+    if (!porVert) return cab;
+    return cab + verts.map(m => `<tr><td style="padding-left:18px;color:var(--text-muted)">${m ? m.split('-').reverse().join('/') : '—'}</td>${celulas(A.vert[m])}</tr>`).join('');
+  }).join('');
+  const blk = data._fxSaldos;
+  const fontes = {};
+  for (const v of Object.values(blk.rates || {})) if (v.src0) fontes[v.src0] = (fontes[v.src0] || 0) + 1;
+  const tip = 'Cada linha de câmbio é um par de pernas, uma em cada moeda; o livro é em USD, então o '
+    + 'PnL é a variação de cada moeda NÃO-USD contra o dólar, no forward do vencimento de cada vértice '
+    + '(crosses inclusive: EUR/MXN = EUR e MXN, cada um contra o dólar). Saldo de abertura = acúmulo das '
+    + 'boletas do Sophis por vencimento em aberto; do dia = boletas do JDS. U agora = curva BBG da moeda '
+    + 'contra o dólar (linear entre o spot e os vértices); U de D-1 = marcação do JRS do par contra USD '
+    + 'no vértice (' + (fontes.jrs || 0) + '), curva escalada pela marcação mais próxima (' + (fontes.jrs_escalado || 0)
+    + ') ou pelo spot de D-1 da BBG quando a moeda não tem marcação no JRS (' + (fontes.spot_d1 || 0) + '). '
+    + 'A conta antiga (qtd do gerencial na moeda-base × Δforward) dá PnL de moeda ao resultado das rolagens '
+    + 'travado em dólar, e nenhum PnL a vértice que tem saldo de moeda mas dólar zerado.';
+  const avisos = [...(blk.avisos || [])];
+  if (nAntiga) avisos.push(`${nAntiga} linha(s) na conta antiga (sem saldo no Sophis ou sem curva).`);
+  if (crossDia) avisos.push('Boleta do dia em cross: o resultado dela vai para a moeda cotada.');
+  const dif = novo - antigo;
+  return `<div id="${id}" class="card" style="flex:0 0 auto">
+    <div class="section-title" style="padding:4px 0 8px 0;font-size:12px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap">
+      <span>${emSecao ? '' : 'Saldo por moeda '}<span style="font-weight:400;color:var(--text-muted);font-size:11px">${emSecao ? 'Saldo' : '— saldo'} real de cada moeda contra o dólar</span>
+        <span title="${tip.replace(/"/g, '&quot;')}" style="cursor:help;color:var(--text-muted)">ⓘ</span></span>
+      <span style="font-size:11px;color:var(--text-muted)" title="Mesmas linhas, conta antiga: quantidade do gerencial na moeda-base × Δforward ÷ spot">Conta pelo gerencial por vértice: ${fmtUSD(antigo)} · diferença ${fmtUSD(dif)}</span>
+      <button class="btn btn-secondary" data-html2canvas-ignore="true" style="padding:2px 10px;font-size:12px" onclick="toggleFxSaldoVertice('${tabId}')">${porVert ? '⊟ Só moeda' : '⊞ Por vértice'}</button>
+      ${grupos.length > 1 ? `<span data-html2canvas-ignore="true" style="display:inline-flex;gap:4px;align-items:center;font-size:11px;color:var(--text-muted)" title="Livros do trader somados no saldo e no PnL deste quadro. Padrão: todos (volta a todos a cada carga). O Resultado da seção PnL acima é só do MM.">Livros:
+        ${grupos.map(g => { const on = !sel || sel.has(g);
+          return `<button class="btn ${on ? '' : 'btn-secondary'}" style="padding:1px 8px;font-size:11px;${on ? 'background:var(--accent);color:#fff' : 'opacity:.6'}" onclick="toggleFxSaldoGrupo('${tabId}','${_escHtml(g)}')">${on ? '✓ ' : ''}${_escHtml(_fxSaldoRotulo(g))}</button>`; }).join('')}</span>` : ''}
+      ${sel ? `<span style="font-size:11px;color:var(--yellow)">recorte: ${[...sel].map(_fxSaldoRotulo).join(' + ')}</span>` : ''}
+    </div>
+    <table class="data-table" style="white-space:nowrap;width:auto">
+      <thead><tr><th>${porVert ? 'Moeda / vencimento' : 'Moeda'}</th><th class="num">Saldo (moeda)</th><th class="num">Equiv. USD</th>
+        <th class="num">PnL</th></tr></thead>
+      <tbody>${linhas || '<tr><td colspan="4" class="no-data">Sem saldo em moeda.</td></tr>'}</tbody>
+      ${ccys.length ? `<tfoot><tr><td><b>Total</b></td><td></td><td class="num"><b>${fmtUSD(tUsd)}</b></td>
+        <td class="num"><b>${fmtUSD(tEst + tDia)}</b></td></tr></tfoot>` : ''}
+    </table>
+    ${avisos.length ? `<div style="font-size:11px;color:var(--yellow);margin-top:6px">${avisos.map(a => '⚠ ' + _escHtml(a)).join('<br>')}</div>` : ''}
+  </div>`;
+}
+
 function buildPnlRowMap(rows) {
   for (const k in pnlRowMap) delete pnlRowMap[k];
   for (const r of rows) pnlRowMap[pnlRowKey(r)] = r;
@@ -400,6 +677,10 @@ function pnlFor(r) {
     return { estoque: est, compra: r.compra_usd, venda: r.venda_usd, total: tot,
              bps: tot / nav * 10_000 };
   }
+  if (r.is_fx && r._fxs?.rates) {   // câmbio pelo SALDO de cada moeda (ver `fxLegPnl`)
+    const fx = fxLegPnl(r);
+    if (fx) return { ...fx, bps: nav ? fx.total / nav * 10_000 : null };
+  }
   if (nav != null) {
     const di = _pnlDiAjuste(r, nav);
     if (di) return di;
@@ -425,7 +706,7 @@ function pnlFor(r) {
 function rerenderPnlValues() {
   if (!pnlData) return;
   rerenderPnlSummary();
-  const tabRows = _pnlTabFilterRows(pnlData.rows);
+  const tabRows = _pnlTabFilterRows(_pnlAllRows(pnlData));
   for (const s of getSections(tabRows)) {
     if (!_isPnlGroup(s.group)) continue;
     const bodyId = pnlBodyId(s.group, s.trader);
@@ -453,7 +734,7 @@ const _isPnlGroup = g => g === 'MM' || g === 'Todos' || g === 'MM Allocation'
 
 function rerenderPnlSection(inputEl) {
   const tbodyId = inputEl.closest('tbody').id;
-  const tabRows = _pnlTabFilterRows(pnlData.rows);
+  const tabRows = _pnlTabFilterRows(_pnlAllRows(pnlData));
   for (const s of getSections(tabRows)) {
     if (!_isPnlGroup(s.group)) continue;
     const bodyId = pnlBodyId(s.group, s.trader);
@@ -471,12 +752,14 @@ function rerenderPnlSection(inputEl) {
 }
 
 function rerenderPnlSummary() {
-  const mmRows    = _pnlTabFilterRows(pnlData.rows).filter(r => _isPnlGroup(r.group));
+  const mmRows    = _pnlTabFilterRows(_pnlAllRows(pnlData)).filter(r => _isPnlGroup(r.group));
   const container = document.getElementById(`pnlContainer-${activePnlTabId}`);
   if (!container) return;
   const tmp = document.createElement('div');
   tmp.innerHTML = renderPnlSummaryBlock(mmRows);
   container.replaceChild(tmp.firstElementChild, container.firstElementChild);
+  const pan = document.getElementById(`fxSaldoPanel-${activePnlTabId}`);
+  if (pan) pan.outerHTML = renderFxSaldoPanel(mmRows, activePnlTabId);
 }
 
 /* ── Edição inline de price_live ─────────────────────────────────────────── */
@@ -578,10 +861,24 @@ const _pnlGroupLabel = e => (e.subarea ?? '—')
    separado por dono, como a mesa pediu.
    ⚠️ **Fora da aba do PortfolioRF é no-op**: toda outra aba tem um trader só. Mesma razão
    do `trader` no `_NONFX_JOIN_KEYS` do backend e no `fundBreakKey` do break por fundo. */
+/* ⭐ Câmbio linear: os VÉRTICES do mesmo par saem numa linha só por padrão (pedido da mesa,
+   21/12/2026 — "não precisa de linha para cada vértice"). Botão "Vértices" abre por vértice
+   (`localStorage` `pos.pnlVertices.v1`). Só exibição: o PnL de cada vértice é somado, nada muda
+   na conta. Linha agregada com mais de um vértice não aceita marreta no resumo (um preço só
+   apagaria os pontos de forward) — abrir por vértice ou marretar na tabela de detalhe. */
+let _pnlPorVertice = (() => { try { return localStorage.getItem('pos.pnlVertices.v1') === 'por'; } catch { return false; } })();
+function togglePnlVertices() {
+  _pnlPorVertice = !_pnlPorVertice;
+  try { localStorage.setItem('pos.pnlVertices.v1', _pnlPorVertice ? 'por' : 'agregado'); } catch {}
+  rerenderPnlSummary();
+}
+
 function _pnlAggregate(rows, pnlFn = pnlFor) {
   const map = new Map();
   for (const r of rows) {
-    const key = `${r.subarea ?? ''}||${r.strategy ?? ''}||${r.instrument_name ?? ''}||${r.maturity ?? ''}||${r.trader ?? ''}`;
+    const agrega = r.is_fx && !_pnlPorVertice;
+    const mat = agrega ? '*' : (r.maturity ?? '');
+    const key = `${r.subarea ?? ''}||${r.strategy ?? ''}||${r.instrument_name ?? ''}||${mat}||${r.trader ?? ''}`;
     if (!map.has(key)) {
       map.set(key, { subarea: r.subarea, strategy: r.strategy, instrument_name: r.instrument_name,
                      trader: r.trader ?? null, is_rf_sleeve: !!r.is_rf_sleeve,
@@ -592,10 +889,14 @@ function _pnlAggregate(rows, pnlFn = pnlFor) {
                      price_live_kind: r.price_live_kind ?? null,
                      option_subtype: r.option_subtype ?? null,
                      swap_detail: r.swap_detail ?? null,
-                     rowKeys: [], summaryKey: key });
+                     rowKeys: [], summaryKey: key, vertices: new Map() });
     }
     const e   = map.get(key);
     const pf  = pnlFn(r);
+    if (r.is_fx) {
+      const m = String(r.maturity ?? '').slice(0, 10);
+      if (!e.vertices.has(m)) e.vertices.set(m, pf.pairLive ?? effectivePrice(r));
+    }
     const eff = _swapEff(r);   // swap: abertura/final EFETIVAS (marretas); null p/ o resto
     e.opening_qty    += eff ? eff.opening : (r.opening_qty ?? 0);
     e.buy_qty        += r.buy_qty     ?? 0;
@@ -676,6 +977,16 @@ function _pnlSummaryBody(map) {
         const avgPrice = (e.buy_price_sum - e.sell_price_sum) / tradedQty;
         avgPriceCell = e.option_subtype === 'fx' ? fmtPricePct4(avgPrice) : fmtPrice4(avgPrice);
       }
+      const nVert = e.vertices?.size ?? 0;
+      const vertTip = nVert > 1 ? [...e.vertices].sort().map(([m, p]) =>
+        `${m ? m.split('-').reverse().join('/') : '—'}: ${p != null ? fmtPrice4(p) : '—'}`).join('&#10;') : '';
+      const priceCell = nVert > 1
+        ? `<td class="col-pnl num" title="${nVert} vértices agregados — preço de cada um:&#10;${vertTip}&#10;(marreta: abrir por vértice no botão Vértices, ou na tabela de detalhe)" style="color:var(--text-muted);cursor:help">${nVert} vért.</td>`
+        : `<td class="col-pnl num" data-rowkeys="${rowKeysJson}"
+            title="Fonte: ${srcLabel}"
+            onclick="event.stopPropagation();pnlStartSummaryEdit(this)"
+            style="cursor:pointer;${priceColor}"
+        >${e.option_subtype === 'fx' ? fmtPricePct4(e.eff_price) : fmtPrice4(e.eff_price ?? (nVert === 1 ? [...e.vertices.values()][0] : null))}</td>`;
       tbody += `<tr onclick="hidePnlRow('${sk}')" title="Clique para ocultar" style="cursor:pointer">
         <td style="padding-left:16px"${swapAttr}>${e.instrument_name ?? '—'}${_pnlDonoBadge(e)}</td>
         <td class="num">${fmtQtySummary(e.opening_qty, qtyDec(e))}</td>
@@ -684,11 +995,7 @@ function _pnlSummaryBody(map) {
         <td class="num">${fmtUSD(e.total_usd)}</td>
         <td class="num" style="font-weight:600">${fmtBps(e.result_bps)}</td>
         <td class="num">${avgPriceCell}</td>
-        <td class="col-pnl num" data-rowkeys="${rowKeysJson}"
-            title="Fonte: ${srcLabel}"
-            onclick="event.stopPropagation();pnlStartSummaryEdit(this)"
-            style="cursor:pointer;${priceColor}"
-        >${e.option_subtype === 'fx' ? fmtPricePct4(e.eff_price) : fmtPrice4(e.eff_price)}</td>
+        ${priceCell}
       </tr>`;
     }
   }
@@ -730,7 +1037,9 @@ function _pnlSummaryTools() {
     ? `<button class="btn" data-html2canvas-ignore="true" style="background:var(--red);color:#fff;padding:2px 10px;font-size:12px" onclick="restorePnlRows()">↩ Restaurar (${_hpCount})</button>`
     : '';
   const settleBtn = `<button class="btn btn-secondary" data-html2canvas-ignore="true" style="padding:2px 10px;font-size:12px" title="Busca a marcação de FECHAMENTO de D0 e aplica como preço efetivo: PX_SETTLE dos futuros/opções e, no CÂMBIO, a curva de forward refeita com o BDH daquela data.&#10;O câmbio precisa disso porque o mercado vira o dia às 17h de NY — depois disso o PX_LAST já é preço da sessão seguinte, com spread alargado.&#10;Avisa o que ainda não saiu." onclick="fetchPxSettleD0(this)">⤓ Buscar Settle D0</button>`;
-  return { restoreBtn, settleBtn };
+  const temFx = _pnlAllRows(pnlData || {}).some(r => r.is_fx);
+  const vertBtn = temFx ? `<button class="btn btn-secondary" data-html2canvas-ignore="true" style="padding:2px 10px;font-size:12px" title="Câmbio: vértices do mesmo par ${_pnlPorVertice ? 'abertos (uma linha por vencimento)' : 'agregados numa linha'} — clique para ${_pnlPorVertice ? 'agregar' : 'abrir por vértice'}" onclick="togglePnlVertices()">${_pnlPorVertice ? '⊟ Agregar vértices' : '⊞ Por vértice'}</button>` : '';
+  return { restoreBtn, settleBtn: settleBtn + vertBtn };
 }
 
 const _pnlCopyBtns = `<button class="btn btn-secondary" data-html2canvas-ignore="true" style="padding:2px 10px;font-size:12px;margin-left:auto" onclick="copySummaryTable(this)">⎘ Copiar</button>
@@ -826,6 +1135,10 @@ function _pnlForFund(r) {
     const tot = est + (r.swap_trade_usd || 0);
     return { estoque: est, compra: r.compra_usd, venda: r.venda_usd, total: tot, bps: bpsOf(tot) };
   }
+  if (r.is_fx && r._fxs?.rates) {     // câmbio pelo saldo, com as pernas DO FUNDO (`_fxsLo`)
+    const fx = fxLegPnl(r, r._fxsLo || [0, 0]);
+    if (fx) return { ...fx, bps: r.nav ? fx.total / r.nav * 10_000 : null };
+  }
   const di = _pnlDiAjuste(r, r.nav);   // DI pelo ajuste da B3, como no consolidado
   if (di) return di;
   const p1 = effectivePrice(r);
@@ -847,7 +1160,7 @@ function _pnlForFund(r) {
 function _pnlFundIndex(mainRows) {
   const mainByKey = new Map(mainRows.map(r => [pnlRowKey(r), r]));
   const idx = new Map();
-  for (const fr of (pnlData.fund_rows || [])) {
+  for (const fr of (pnlData.fund_rows || []).concat(_fxExtraFundRows(pnlData))) {
     const k = pnlRowKey(fr);
     if (!mainByKey.has(k)) continue;
     let m = idx.get(k);
@@ -876,7 +1189,11 @@ function _pnlSynthFundRows(mainByKey, idx, includes, nav) {
     }
     if (!hit) continue;
     const main = mainByKey.get(k);
-    const row  = { ...main, nav,
+    // câmbio por saldo: as pernas de abertura SÓ dos fundos desta tabela
+    const fxLo = main._fxs?.byFund
+      ? includes.reduce((a, fl) => { const v = main._fxs.byFund[fl]; return v ? [a[0] + v[0], a[1] + v[1]] : a; }, [0, 0])
+      : undefined;
+    const row  = { ...main, nav, _fxsLo: fxLo,
                    opening_qty: oq, traded_qty: tq, final_qty: oq + tq,
                    buy_qty: bq, sell_qty: sq,
                    avg_buy_price:  bq ? bn / bq : null,
@@ -1052,7 +1369,7 @@ function pnlThead() {
 
 /* ── Render sections ─────────────────────────────────────────────────────── */
 function renderPnlSections(data, tabId) {
-  const tabRows   = _pnlTabFilterRows(data.rows);
+  const tabRows   = _pnlTabFilterRows(_pnlAllRows(data));
   const sections  = getSections(tabRows).filter(s => _isPnlGroup(s.group));
   const traders   = data.traders || {};
   const container = document.getElementById(`pnlContainer-${tabId}`);
@@ -1115,7 +1432,8 @@ function renderPnlSections(data, tabId) {
 
   // ⚠️ O resumo tem de ser o `firstElementChild` do #pnlContainer-*: é por ele que o
   // `rerenderPnlSummary` troca o bloco sem remontar a seção inteira.
-  container.innerHTML = renderPnlSummaryBlock(mmRows) + (detailContainer ? '' : detailCards);
+  container.innerHTML = renderPnlSummaryBlock(mmRows) + _fxSaldoSecao(tabId, mmRows)
+    + (detailContainer ? '' : detailCards);
   if (detailContainer) detailContainer.innerHTML = detailCards;
 
   for (const s of sections) {
@@ -1155,7 +1473,8 @@ function renderPnlTable(rows, tbodyId) {
       ? ` data-swaps="${r.swap_detail.map(s => `${s.name}: ${fmtQty(s.qty)}`).join('\n').replace(/"/g, '&quot;')}"`
       : '';
     const pf  = pnlFor(r);
-    const ep  = effectivePrice(r);
+    const fxv = (r.is_fx && r._fxs?.rates && !priceOverrides.has(instKey(r))) ? pf.pairLive : null;
+    const ep  = fxv ?? effectivePrice(r);
     const src = priceSrc(r);
     const eff = _swapEff(r);                     // swap: abertura EFETIVA (marreta) p/ a qtd
     const oq  = eff ? eff.opening : (r.opening_qty ?? 0);
@@ -1165,12 +1484,12 @@ function renderPnlTable(rows, tbodyId) {
       <td class="col-detail" ${d}>${r.area     ?? '—'}</td>
       <td class="col-detail" ${d}>${r.subarea  ?? '—'}</td>
       <td class="col-detail" ${d}>${r.strategy ?? '—'}</td>
-      <td${swapAttr}>${r.instrument_name ?? '—'}</td>
+      <td${swapAttr}>${r.instrument_name ?? '—'}${r.fx_so_saldo ? ' <span style="font-size:10px;color:var(--text-muted)" title="Vértice que o gerencial não carrega como posição (a perna em dólar zerou), mas com saldo na outra moeda — ex.: a ponta de uma rolagem. Entra no PnL pelo saldo; não aparece na tabela de Posição.">· só saldo</span>' : ''}</td>
       <td>${fmtDate(r.maturity)}</td>
       <td class="num">${fmtQty(oq, qtyDec(r))}</td>
       <td class="num">${r.option_subtype === 'fx' ? fmtPricePct4(r.price) : fmtPrice4(r.price)}</td>
       <td class="num" data-key="${pnlRowKey(r).replace(/"/g, '&quot;')}"
-          title="Fonte: ${priceSrcLabel(src, r.price_live_kind, r.cds)}"
+          title="${fxv != null ? 'Câmbio pelo saldo: taxa do par refeita da curva de cada moeda contra o dólar no vencimento (BBG, linear entre o spot e os vértices)' : 'Fonte: ' + priceSrcLabel(src, r.price_live_kind, r.cds)}"
           onclick="pnlStartEdit(this)"
           style="cursor:pointer;${priceLiveStyle(src)}"
       >${r.option_subtype === 'fx' ? fmtPricePct4(ep) : fmtPrice4(ep)}</td>
