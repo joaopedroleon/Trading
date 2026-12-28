@@ -662,6 +662,95 @@ function removeExecRow(asset, i) {
   saveRolagemConfig();
   _renderExecRows(asset);
 }
+
+/* ── Texto do reply do e-mail da rolagem (BB Asset) ───────────────────────────
+   FRC = 1º FRA de cupom da grade; 1ª/2ª linha = cupom LIMPO das duas primeiras linhas da
+   grade (a 1ª com o casado usado). Fonte única: /api/cupom-cambial/reference (a mesma
+   grade da tela "Cupom Cambial / BC"); aqui só se formata. Execução = SÓ o que vai para o
+   CPLiquidos (fundos da BB Asset): boletas REAIS geradas com Trader = CPLiquidos, com a
+   quantidade efetiva (ajuste manual incluso), somadas por ativo × preço × base. */
+const ROLAGEM_EMAIL_TRADER = 'CPLiquidos';
+let _rolagemCupom = null;          // { ok, frc, l1, l2, casado, ref } | { ok:false, erro }
+async function loadRolagemCupom(fresh = false) {
+  const ref = _rolagemPanelRef || '';
+  const p = new URLSearchParams();
+  if (ref) p.set('ref_date', ref);
+  if (fresh) p.set('refresh', '1');
+  _rolagemCupom = { carregando: true };
+  _renderRolagemEmail();
+  try {
+    const g = await (await fetch(`${API_BASE}/api/cupom-cambial/reference?${p}`)).json();
+    const rows = g.rows || [];
+    const fraRow = rows.find(r => r.fra != null);
+    _rolagemCupom = {
+      ok: rows.length > 0, ref,
+      frc: fraRow ? fraRow.fra : null,
+      l1: rows[0] ? rows[0].clean : null,
+      l2: rows[1] ? rows[1].clean : null,
+      casado: g.inputs ? g.inputs.casado : null,
+      historico: !!g.historical,
+      erro: rows.length ? null : 'grade do cupom vazia (Bloomberg fora?)',
+    };
+  } catch (e) {
+    _rolagemCupom = { ok: false, erro: 'sem conexão com a grade do cupom: ' + e.message };
+  }
+  _renderRolagemEmail();
+}
+// Execuções do CPLiquidos nas boletas geradas: [{asset, price, base, qty}] (qty ≠ 0).
+function _rolagemEmailExecs() {
+  const bs = (rolagemBoletas && rolagemBoletas.boletas) || [];
+  const grp = new Map();
+  bs.forEach((b, i) => {
+    if (b._kind !== 'real' || (b.Trader || '').trim() !== ROLAGEM_EMAIL_TRADER) return;
+    const k = [b._asset, b.Price, b['Auxiliary number']].join('|');
+    const g = grp.get(k) || { asset: b._asset, price: b.Price, base: b['Auxiliary number'], qty: 0 };
+    g.qty += Number(_effBoletaQty(i)) || 0;
+    grp.set(k, g);
+  });
+  const ord = { mini: 0, cheio: 1 };
+  return [...grp.values()].filter(g => g.qty !== 0).sort((a, b) => (ord[a.asset] ?? 9) - (ord[b.asset] ?? 9));
+}
+function _rolagemEmailTexto() {
+  const c = _rolagemCupom || {};
+  const pct = (x, d) => x == null ? '—' : (x * 100).toFixed(d) + '%';
+  const linhas = _rolagemEmailExecs().map(g =>
+    `${g.qty} ${g.asset === 'mini' ? 'WD1' : 'DR1'} @ ${g.price}` + (g.base !== '' && g.base != null ? ` (Dol:${g.base})` : ''));
+  const csd = c.casado == null ? '—' : c.casado.toFixed(2).replace('.', ',');
+  return [
+    `FRC: ${pct(c.frc, 2)}`,
+    'BB asset:',
+    ...(linhas.length ? linhas : ['(sem execução)']),
+    '',
+    `1a linha: ${pct(c.l1, 3)} (csd @ ${csd})`,
+    `2a linha: ${pct(c.l2, 3)}`,
+  ].join('\n');
+}
+function _renderRolagemEmail() {
+  const el = document.getElementById('rolagemEmail');
+  if (!el) return;
+  const c = _rolagemCupom || {};
+  let aviso = '';
+  if (c.carregando) aviso = 'buscando a grade do cupom…';
+  else if (c.erro) aviso = `<span style="color:var(--red)">⚠ ${c.erro}</span>`;
+  else if (c.historico) aviso = `<span style="color:var(--yellow)">⚠ data ref no passado: cupom do FECHAMENTO de ${_fmtDDMMYYYY(c.ref)}</span>`;
+  if (!aviso && !_rolagemEmailExecs().length) aviso = (rolagemBoletas && rolagemBoletas.boletas)
+    ? `nenhuma boleta real do ${ROLAGEM_EMAIL_TRADER} — marque o trader ${ROLAGEM_EMAIL_TRADER} no filtro e gere as boletas de novo.`
+    : `a execução do ${ROLAGEM_EMAIL_TRADER} entra depois de <b>Gerar boletas</b> (com o trader ${ROLAGEM_EMAIL_TRADER} marcado).`;
+  el.innerHTML = `
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px">
+      <b style="font-size:12px">Texto do e-mail (reply)</b>
+      <span style="cursor:help;color:var(--text-muted)" title="FRC = 1º FRA de cupom; 1a/2a linha = cupom limpo das duas primeiras linhas da grade do Cupom Cambial (csd = casado usado na 1ª). Execução = só as boletas reais do CPLiquidos (geradas em Gerar boletas, com ajuste manual de quantidade), somadas por ativo × preço × base (mini → WD1, cheio → DR1; Dol = a base).">ⓘ</span>
+      <button class="btn btn-secondary" onclick="copyRolagemEmail()" style="padding:3px 12px;font-size:12px">Copiar texto</button>
+      <button class="btn btn-secondary" onclick="loadRolagemCupom(true)" title="Rebusca a grade do cupom (ao vivo)" style="padding:3px 10px;font-size:12px">↻ cupom</button>
+      <span id="rolagemEmailStatus" style="font-size:11px;color:var(--text-muted)">${aviso}</span>
+    </div>
+    <pre style="margin:0;padding:8px 10px;font-size:12px;background:var(--bg);border:1px solid var(--border);border-radius:4px;white-space:pre-wrap;user-select:all">${JGP.esc(_rolagemEmailTexto())}</pre>`;
+}
+async function copyRolagemEmail() {
+  const ok = await JGP.copiar(_rolagemEmailTexto());
+  const s = document.getElementById('rolagemEmailStatus');
+  if (s) { s.textContent = ok ? 'copiado ✓' : 'não consegui copiar — selecione o texto'; s.style.color = ok ? 'var(--green)' : 'var(--red)'; }
+}
 function _renderExecRows(asset) {
   const el = document.getElementById('rolagemExecs-' + asset);
   if (!el) return;
@@ -723,6 +812,7 @@ function _rolagemRenderBoletaPanel(data) {
           ${assetBlock('mini', 'Mini (WDO)')}
           ${assetBlock('cheio', 'Cheio (UC)')}
         </div>
+        <div id="rolagemEmail"></div>
         <div style="display:flex;gap:10px;flex-wrap:wrap">
           ${_cfgInput('Deal Date (dd/mm/aaaa)', 'deal_date', rolagemConfig.deal_date)}
           ${_cfgSelect('Cpty gerencial', 'counterparty_gerencial', rolagemConfig.counterparty_gerencial, _brokerOptions(rolagemConfig.counterparty_gerencial))}
@@ -736,9 +826,11 @@ function _rolagemRenderBoletaPanel(data) {
       </div>`;
     _renderExecRows('mini');
     _renderExecRows('cheio');
+    loadRolagemCupom();
   } else if (refMudou) {
     const inp = document.getElementById('rolagemCfg-deal_date');
     if (inp) inp.value = d0;         // painel já montado (só o D0 mudou) → atualiza o campo
+    loadRolagemCupom();
   }
   _renderBoletaPreview();
 }
@@ -792,6 +884,7 @@ const _ROLAGEM_NUM_COLS = new Set(['Quantity', 'Price', 'Auxiliary number']);
 const _isNumCol = c => _ROLAGEM_NUM_COLS.has(c);
 
 function _renderBoletaPreview() {
+  _renderRolagemEmail();          // a execução do texto do e-mail sai das boletas (e dos ajustes de qtd)
   const el = document.getElementById('rolagemBoletaPreview');
   if (!el) return;
   const b = rolagemBoletas;
